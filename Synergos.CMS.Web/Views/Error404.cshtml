@@ -1,0 +1,39 @@
+﻿@*
+    Plantilla Error404 (D-016-Z2): la página no encontrada de cada sitio. PaginaNoEncontrada (el IContentLastChanceFinder)
+    pinta con ella la RAÍZ del sitio de la ruta pedida, con estado 404: así _Layout le pone la cabecera, el menú, el pie y
+    el tema de ese sitio. El texto es la transversalErrorPage con código 404 (Transversales › Errores); sin ella, el
+    título de respaldo. _SeoHead lee la marca de ViewData: su título y noindex, sin canonical.
+*@
+@using Umbraco.Extensions
+@using Umbraco.Cms.Core.Models.PublishedContent
+@* El modelo es el que dé el controlador de la raíz (SiteRootResponse u otro): se toma la página de la petición. *@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<object>
+@{
+    Layout = "_Layout";
+#nullable enable
+    var pagina = Umbraco.ContentAtRoot()
+        .SelectMany(r => r.DescendantsOrSelfOfType("transversalErrorPage"))
+        .FirstOrDefault(p => p.Value<string>("statusCode") == "404");
+    var titulo = pagina?.Value<string>("errorTitle");
+    if (string.IsNullOrWhiteSpace(titulo)) { titulo = "Página no encontrada"; }
+    // El RTE de Umbraco 13 da IHtmlEncodedString, no IHtmlContent: se lee como texto y se pinta tal cual.
+    var cuerpo = pagina?.Value<string>("errorBody");
+    var conInicio = pagina?.Value<bool>("showHomeLink") ?? true;
+    ViewData["SynPaginaNoEncontrada"] = titulo;
+    var inicio = UmbracoContext?.PublishedRequest?.PublishedContent?.Url() ?? "/";
+}
+<article class="syn-page syn-page-standard syn-page-no-encontrada">
+    <header class="syn-page__header">
+        <h1 class="syn-page__title">@titulo</h1>
+    </header>
+    <div class="syn-page__body">
+        @if (!string.IsNullOrWhiteSpace(cuerpo))
+        {
+            <div class="syn-prose">@Html.Raw(cuerpo)</div>
+        }
+        @if (conInicio)
+        {
+            <p><a class="syn-button syn-button--primary" href="@inicio">@Umbraco.GetDictionaryValueOrDefault("Error.BackHome", "Volver al inicio")</a></p>
+        }
+    </div>
+</article>

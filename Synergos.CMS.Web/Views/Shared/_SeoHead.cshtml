@@ -89,6 +89,15 @@
     var metaRobots = PageString("metaRobots");
     if (string.IsNullOrWhiteSpace(metaRobots)) metaRobots = "index,follow";
 
+    // D-016-Z2: la página no encontrada pinta la raíz de su sitio con la plantilla Error404; dice su propio título, no se
+    // indexa y no declara canonical (no es la raíz).
+    if (ViewData["SynPaginaNoEncontrada"] is string tituloNoEncontrada)
+    {
+        seoTitle = $"{tituloNoEncontrada} — {siteName}";
+        metaRobots = "noindex,follow";
+        canonicalUrl = null;
+    }
+
     // Hreflang: enumera las culturas publicadas del nodo actual.
     var publishedCultures = page?.Cultures?.Keys?.ToArray() ?? Array.Empty<string>();
     var siteUrl = !string.IsNullOrWhiteSpace(canonicalHost) ? $"https://{canonicalHost}" : null;
