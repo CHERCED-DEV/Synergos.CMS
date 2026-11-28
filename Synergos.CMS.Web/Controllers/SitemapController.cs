@@ -166,7 +166,7 @@ public sealed class SitemapController : ControllerBase
         }
 
         writer.WriteStartElement("url");
-        writer.WriteElementString("loc", $"{hostBase}{url}");
+        writer.WriteElementString("loc", Synergos.CMS.Web.Services.DireccionDelSitemap.Loc(hostBase, url));
         writer.WriteElementString(
             "lastmod",
             node.UpdateDate.ToString("yyyy-MM-ddTHH:mm:ssK"));

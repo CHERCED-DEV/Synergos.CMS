@@ -73,14 +73,15 @@ public sealed partial class SeamComposer
         // lecciones de la demo que ya sembró: un arranque no las vuelve a sembrar (012-blogs-social, el catálogo lento).
         services.AddSingleton<StubCourseCatalogProvider>(sp =>
             new StubCourseCatalogProvider(
-                sp.GetRequiredService<IContentStream>(),
+                // El stream por debajo del decorador que nombra a los instructores (D-VERT-1): ver SeamComposer.Social.
+                sp.GetRequiredService<StreamSinRetirados>(),
                 sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona(),
                 sp.GetRequiredService<IJsonEntityStore>()));
         services.AddSingleton<CatalogCourseCatalogProvider>(sp =>
             new CatalogCourseCatalogProvider(
                 sp.GetRequiredService<ICatalogSource<AuthoredCourse>>(),
                 sp.GetRequiredService<IJsonEntityStore>(),
-                sp.GetRequiredService<IContentStream>(),
+                sp.GetRequiredService<StreamSinRetirados>(),
                 sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona()));
         services.AddSingleton<ICourseCatalogProvider>(sp =>
             IsCmsSource(sp, UmbracoCourseCatalogSource.Vertical)
