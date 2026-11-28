@@ -237,6 +237,120 @@ public static class SynHostFallbackBuilder
         return sb.ToString();
     }
 
+    // ── Galería ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// <c>elementSynLightboxGallery</c> (D-016-Z1c): las miniaturas del contenido en la misma grilla que la app, cada una como
+    /// enlace a su foto grande. Ocupa el sitio de la galería, que antes medía 0 hasta montar y, al crecer, empujaba lo de abajo
+    /// fuera de la pantalla (CLS 0,117 a 1280×900 y 0,174 a 1280×1080 en /propiedades/propiedad/).
+    /// </summary>
+    public static string? Galeria(IReadOnlyList<LightboxGalleryImage>? imagenes, int? columnas, string? ariaLabel)
+    {
+        var validas = imagenes?.Where(i => UrlSegura(i.Src) is not null).ToList();
+        if (validas is not { Count: > 0 }) return null;
+
+        var cols = Math.Clamp(columnas ?? ColumnasDeLaGaleria, 1, 6);
+        var sb = new StringBuilder();
+        sb.Append("<ul class=\"").Append(BaseClass).Append(" syn-ssr-galeria\"").Append(Marker)
+          .Append(" role=\"list\" data-columnas=\"").Append(cols.ToString(CultureInfo.InvariantCulture)).Append('"')
+          .Append(AriaLabel(ariaLabel)).Append('>');
+        foreach (var imagen in validas)
+        {
+            var grande = UrlSegura(imagen.Src)!;
+            var miniatura = UrlSegura(imagen.Thumb) ?? grande;
+            sb.Append("<li class=\"syn-ssr-galeria__item\"><a class=\"syn-ssr-galeria__miniatura\" href=\"").Append(Esc(grande)).Append("\">")
+              .Append("<img class=\"syn-ssr-galeria__imagen\" src=\"").Append(Esc(miniatura)).Append("\" alt=\"").Append(Esc(Clean(imagen.Alt) ?? string.Empty))
+              .Append("\" loading=\"lazy\" decoding=\"async\" /></a></li>");
+        }
+        sb.Append("</ul>");
+        return sb.ToString();
+    }
+
+    /// <summary>Las columnas de la galería cuando el editor no las elige: las mismas que la app (<c>DEFAULT_COLUMNS</c>).</summary>
+    public const int ColumnasDeLaGaleria = 3;
+
+    // ── Formulario por pasos ─────────────────────────────────────────
+
+    /// <summary>
+    /// <c>elementSynFormStepper</c> (D-016-Z1c): el formulario como la app lo abre, con los pasos del contenido en su indicador
+    /// y los campos del primero, y los botones del primer paso. Va <c>inert</c>: hasta que la app monta no se puede llenar,
+    /// y lo que alguien escribiera ahí se perdería al hidratar.
+    /// </summary>
+    public static string? FormularioPorPasos(IReadOnlyList<PasoDelFormulario>? pasos, TextosDelFormulario textos)
+    {
+        ArgumentNullException.ThrowIfNull(textos);
+        if (pasos is not { Count: > 0 }) return null;
+
+        var sb = new StringBuilder();
+        sb.Append("<div class=\"").Append(BaseClass).Append(" syn-ssr-pasos\"").Append(Marker).Append(" inert>");
+        sb.Append("<ol class=\"syn-ssr-pasos__indicador\" role=\"list\">");
+        for (var i = 0; i < pasos.Count; i++)
+        {
+            sb.Append(i == 0
+                ? "<li class=\"syn-ssr-pasos__paso syn-ssr-pasos__paso--activo\" aria-current=\"step\">"
+                : "<li class=\"syn-ssr-pasos__paso\">");
+            sb.Append("<span class=\"syn-ssr-pasos__marca\" aria-hidden=\"true\">").Append((i + 1).ToString(CultureInfo.InvariantCulture))
+              .Append("</span><span class=\"syn-ssr-pasos__rotulo\">").Append(Esc(pasos[i].Title)).Append("</span></li>");
+        }
+        sb.Append("</ol>");
+
+        var primero = pasos[0];
+        sb.Append("<div class=\"syn-ssr-pasos__panel\"><h3 class=\"syn-ssr-pasos__titulo\">").Append(Esc(primero.Title)).Append("</h3>");
+        if (Clean(primero.Description) is { } descripcion)
+            sb.Append("<p class=\"syn-ssr-pasos__descripcion\">").Append(Esc(descripcion)).Append("</p>");
+        sb.Append("<div class=\"syn-ssr-pasos__campos\">");
+        foreach (var campo in primero.Fields)
+            Campo(sb, campo, textos);
+        sb.Append("</div><div class=\"syn-ssr-pasos__acciones\">")
+          .Append("<button type=\"button\" class=\"syn-ssr-pasos__boton syn-ssr-pasos__boton--fantasma\" disabled>").Append(Esc(textos.Atras)).Append("</button>")
+          .Append("<button type=\"button\" class=\"syn-ssr-pasos__boton syn-ssr-pasos__boton--principal\">")
+          .Append(Esc(pasos.Count == 1 ? textos.Enviar : textos.Siguiente)).Append("</button>")
+          .Append("</div></div></div>");
+        return sb.ToString();
+    }
+
+    private static void Campo(StringBuilder sb, CampoDelFormulario campo, TextosDelFormulario textos)
+    {
+        var tipo = campo.Type.ToLowerInvariant();
+        var obligatorio = campo.Required ? "<span class=\"syn-ssr-pasos__obligatorio\" aria-hidden=\"true\">*</span>" : string.Empty;
+        var id = "fs-ssr-" + Esc(campo.Name);
+        if (tipo == "checkbox")
+        {
+            sb.Append("<div class=\"syn-ssr-pasos__campo syn-ssr-pasos__campo--casilla\"><label class=\"syn-ssr-pasos__casilla-rotulo\">")
+              .Append("<input class=\"syn-ssr-pasos__casilla\" type=\"checkbox\" /><span class=\"syn-ssr-pasos__etiqueta\">")
+              .Append(Esc(campo.Label)).Append(' ').Append(obligatorio).Append("</span></label>");
+        }
+        else
+        {
+            sb.Append("<div class=\"syn-ssr-pasos__campo\"><label class=\"syn-ssr-pasos__etiqueta\" for=\"").Append(id).Append("\">")
+              .Append(Esc(campo.Label)).Append(' ').Append(obligatorio).Append("</label>");
+            var placeholder = Clean(campo.Placeholder) is { } p ? " placeholder=\"" + Esc(p) + "\"" : string.Empty;
+            switch (tipo)
+            {
+                case "textarea":
+                    sb.Append("<textarea class=\"syn-ssr-pasos__control\" id=\"").Append(id).Append("\" rows=\"3\"").Append(placeholder).Append("></textarea>");
+                    break;
+                case "select":
+                    sb.Append("<select class=\"syn-ssr-pasos__control\" id=\"").Append(id).Append("\"><option value=\"\" selected>")
+                      .Append(Esc(Clean(campo.Placeholder) ?? textos.ElegirUnaOpcion)).Append("</option></select>");
+                    break;
+                default:
+                    sb.Append("<input class=\"syn-ssr-pasos__control\" id=\"").Append(id).Append("\" type=\"")
+                      .Append(Esc(TiposDeCampo.Contains(tipo) ? tipo : "text")).Append('"').Append(placeholder).Append(" />");
+                    break;
+            }
+        }
+
+        if (Clean(campo.HelpText) is { } ayuda)
+            sb.Append("<small class=\"syn-ssr-pasos__ayuda\">").Append(Esc(ayuda)).Append("</small>");
+        sb.Append("</div>");
+    }
+
+    private static readonly HashSet<string> TiposDeCampo = new(StringComparer.Ordinal)
+    {
+        "text", "email", "tel", "number", "date", "url", "password", "time", "datetime-local",
+    };
+
     // ── Blogs: el inicio de la red ───────────────────────────────────
 
     /// <summary>
@@ -785,3 +899,6 @@ public sealed record PublicacionDelRespaldo(
     string? Imagen,
     string? TextoAlternativo,
     IReadOnlyList<string> Etiquetas);
+
+/// <summary>Los textos del formulario por pasos, del diccionario (<c>Form.*</c>), los mismos que lee la app.</summary>
+public sealed record TextosDelFormulario(string Atras, string Siguiente, string Enviar, string ElegirUnaOpcion);

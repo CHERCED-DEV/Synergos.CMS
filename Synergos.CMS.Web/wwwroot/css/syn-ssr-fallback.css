@@ -789,3 +789,240 @@ synergos-gov:is(:not(:defined), :empty, :has(> [data-syn-ssr-fallback]:only-chil
     min-block-size: 26.3rem;
   }
 }
+
+/* ── D-016-Z1c: la galería y el formulario por pasos ─────────────────────────────────────────────────────────────────
+   Las mismas medidas que la hoja de cada app (lightbox-gallery.scss y form-stepper.scss), con los tokens del sitio, que
+   valen lo mismo. Sin ellas, la galería medía 0 hasta montar y empujaba lo de abajo fuera de la pantalla. */
+
+.syn-ssr-galeria {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
+  gap: var(--syn-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 36rem) {
+  .syn-ssr-galeria {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--syn-space-3);
+  }
+
+  .syn-ssr-galeria[data-columnas="1"] { grid-template-columns: minmax(0, 1fr); }
+  .syn-ssr-galeria[data-columnas="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .syn-ssr-galeria[data-columnas="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .syn-ssr-galeria[data-columnas="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .syn-ssr-galeria[data-columnas="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+.syn-ssr-galeria__item {
+  display: block;
+  min-width: 0;
+}
+
+.syn-ssr-galeria__miniatura {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--syn-color-border-default);
+  border-radius: var(--syn-radius-lg);
+  background: var(--syn-color-surface-secondary);
+  box-shadow: var(--syn-shadow-card);
+}
+
+.syn-ssr-galeria__imagen {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.syn-ssr-pasos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-xl);
+  padding: clamp(var(--syn-space-lg), 3vw, var(--syn-space-xl));
+  border: 1px solid var(--syn-color-border-default);
+  border-radius: var(--syn-radius-2xl);
+  background: var(--syn-color-surface-primary);
+  box-shadow: var(--syn-shadow-card);
+  /* El interlineado de la página, como la app: .syn-ssr-fallback pone el suyo y el formulario quedaba 7 px corto. */
+  line-height: inherit;
+}
+
+.syn-ssr-pasos__indicador {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--syn-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.syn-ssr-pasos__paso {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--syn-space-2);
+  min-inline-size: max-content;
+}
+
+.syn-ssr-pasos__paso:not(:last-child)::after {
+  content: '';
+  flex: 1 1 auto;
+  block-size: 2px;
+  min-inline-size: var(--syn-space-md);
+  margin-inline-start: var(--syn-space-2);
+  background: var(--syn-color-border-default);
+}
+
+.syn-ssr-pasos__marca {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 2px solid var(--syn-color-border-default);
+  border-radius: var(--syn-radius-full);
+  color: var(--syn-color-text-muted);
+  font-size: var(--syn-font-size-sm);
+  font-weight: var(--syn-font-weight-semibold);
+}
+
+.syn-ssr-pasos__paso--activo .syn-ssr-pasos__marca {
+  border-color: var(--syn-color-action-primary);
+  color: var(--syn-color-state-brand-text);
+}
+
+.syn-ssr-pasos__rotulo {
+  color: var(--syn-color-text-muted);
+  font-size: var(--syn-font-size-xs);
+  font-weight: var(--syn-font-weight-medium);
+}
+
+.syn-ssr-pasos__paso--activo .syn-ssr-pasos__rotulo {
+  color: var(--syn-color-text-primary);
+  font-weight: var(--syn-font-weight-semibold);
+}
+
+@media (max-width: 35.99rem) {
+  .syn-ssr-pasos__rotulo {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.syn-ssr-pasos__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-lg);
+}
+
+.syn-ssr-pasos__titulo {
+  margin: 0;
+  font-size: var(--syn-font-size-xl);
+  font-weight: var(--syn-font-weight-semibold);
+  line-height: var(--syn-line-height-tight);
+}
+
+.syn-ssr-pasos__descripcion {
+  margin: -0.5rem 0 0;
+  color: var(--syn-color-text-muted);
+  font-size: var(--syn-font-size-sm);
+  line-height: var(--syn-line-height-normal);
+}
+
+.syn-ssr-pasos__campos {
+  display: grid;
+  gap: var(--syn-space-lg);
+}
+
+.syn-ssr-pasos__campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2);
+}
+
+.syn-ssr-pasos__campo--casilla {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.syn-ssr-pasos__etiqueta {
+  font-size: var(--syn-font-size-sm);
+  font-weight: var(--syn-font-weight-semibold);
+}
+
+.syn-ssr-pasos__obligatorio {
+  color: var(--syn-color-state-danger-text);
+}
+
+.syn-ssr-pasos__control {
+  inline-size: 100%;
+  padding: var(--syn-space-sm) var(--syn-space-md);
+  border: 1px solid var(--syn-color-border-default);
+  border-radius: var(--syn-radius-md);
+  background: var(--syn-color-surface-primary);
+  color: var(--syn-color-text-primary);
+  font: inherit;
+  font-size: var(--syn-font-size-base);
+}
+
+.syn-ssr-pasos__control::placeholder {
+  color: var(--syn-color-text-muted);
+}
+
+.syn-ssr-pasos__casilla-rotulo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--syn-space-2);
+}
+
+.syn-ssr-pasos__casilla {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin-block-start: 2px;
+  accent-color: var(--syn-color-action-primary);
+}
+
+.syn-ssr-pasos__ayuda {
+  color: var(--syn-color-text-muted);
+  font-size: var(--syn-font-size-xs);
+  line-height: var(--syn-line-height-normal);
+}
+
+.syn-ssr-pasos__acciones {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--syn-space-md);
+  margin-block-start: var(--syn-space-sm);
+}
+
+.syn-ssr-pasos__boton {
+  padding: var(--syn-space-sm) var(--syn-space-lg);
+  border: 1px solid transparent;
+  border-radius: var(--syn-radius-md);
+  font: inherit;
+  font-size: var(--syn-font-size-sm);
+  font-weight: var(--syn-font-weight-semibold);
+}
+
+.syn-ssr-pasos__boton:disabled {
+  opacity: 0.45;
+}
+
+.syn-ssr-pasos__boton--fantasma {
+  border-color: var(--syn-color-border-default);
+  background: transparent;
+  color: var(--syn-color-text-primary);
+}
+
+.syn-ssr-pasos__boton--principal {
+  background: var(--syn-color-action-primary);
+  color: var(--syn-color-action-primary-text);
+}
