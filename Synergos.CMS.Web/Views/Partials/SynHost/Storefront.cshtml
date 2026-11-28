@@ -9,8 +9,14 @@
 @model Umbraco.Cms.Core.Models.PublishedContent.IPublishedElement
 @inject IResolutorSynHost<Synergos.CMS.Interfaces.SynHost.StorefrontProps> Resolutor
 @inject Synergos.CMS.Interfaces.ISynHostEmitter Emitter
+@inject Umbraco.Cms.Core.Security.IMemberManager Miembros
 @{
     var resuelto = Resolutor.Resolver(Model);
+    // D-016-Z1b: sin sesión, el escritorio del vendedor sabe desde el principio que es el de ejemplo (como Ehr).
+    if (!Miembros.IsLoggedIn())
+    {
+        resuelto = resuelto with { Props = resuelto.Props with { SinSesion = true } };
+    }
     var result = await Emitter.EmitAsync(SolicitudSynHost.Para(resuelto, null, System.Globalization.CultureInfo.CurrentUICulture));
 }
 @await Html.PartialAsync("SynHost/_Wrapper", (Model, result.ScriptHtml, result.ElementHtml))

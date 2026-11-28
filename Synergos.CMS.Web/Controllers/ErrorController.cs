@@ -46,11 +46,13 @@ public sealed class ErrorController : ControllerBase
 
     private readonly IUmbracoContextAccessor _umbracoContextAccessor;
     private readonly SitioDeLaPeticion _sitio;
+    private readonly IPublishedValueFallback _fallback;
 
-    public ErrorController(IUmbracoContextAccessor umbracoContextAccessor, SitioDeLaPeticion sitio)
+    public ErrorController(IUmbracoContextAccessor umbracoContextAccessor, SitioDeLaPeticion sitio, IPublishedValueFallback fallback)
     {
         _umbracoContextAccessor = umbracoContextAccessor;
         _sitio = sitio;
+        _fallback = fallback;
     }
 
     [HttpGet("{statusCode:int}")]
@@ -66,7 +68,8 @@ public sealed class ErrorController : ControllerBase
         var viewModel = new ErrorPageViewModel(
             StatusCode: statusCode,
             Title: page?.Value<string>("errorTitle") ?? FallbackTitleFor(statusCode),
-            BodyHtml: page?.Value<Microsoft.AspNetCore.Html.IHtmlContent>("errorBody"),
+            // D-016-Z2b: el RTE da IHtmlEncodedString; leído como IHtmlContent llegaba null y el cuerpo no se pintaba.
+            BodyHtml: CuerpoDelError.De(page, _fallback),
             BodyBlocks: page?.Value<BlockGridModel>("errorBlocks"),
             ShowSearchBox: searchUrl is not null && (page?.Value<bool>("showSearchBox") ?? statusCode == 404),
             ShowHomeLink: page?.Value<bool>("showHomeLink") ?? true,

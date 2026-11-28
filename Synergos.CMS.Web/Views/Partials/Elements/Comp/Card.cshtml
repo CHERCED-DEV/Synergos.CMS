@@ -35,7 +35,15 @@
     @if (mediaRef != null)
     {
         <figure class="syn-card__media">
-            <img src="@Synergos.CMS.Web.Services.ImagenServida.Url(mediaRef.Url(), 800)" alt="@mediaAlt" loading="lazy" />
+            @if (ViewData[Synergos.CMS.Web.Services.ArribaDelPliegue.MarcaDeLaVista] is true)
+            {
+                @* D-016-Z4b: la grilla la marcó como arriba del pliegue: es la imagen del LCP. *@
+                <img src="@Synergos.CMS.Web.Services.ImagenServida.Url(mediaRef.Url(), 800)" alt="@mediaAlt" loading="eager" fetchpriority="high" />
+            }
+            else
+            {
+                <img src="@Synergos.CMS.Web.Services.ImagenServida.Url(mediaRef.Url(), 800)" alt="@mediaAlt" loading="lazy" />
+            }
         </figure>
     }
     <header class="syn-card__header">

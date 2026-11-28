@@ -3954,6 +3954,12 @@
           "tipo": "number",
           "opcional": true,
           "origen": "decision"
+        },
+        {
+          "nombre": "sinSesion",
+          "tipo": "boolean",
+          "opcional": false,
+          "origen": "sesion"
         }
       ],
       "selectores": [
@@ -4038,7 +4044,8 @@
           }
         ],
         "cabecera": "secundaria",
-        "headingLevel": 1
+        "headingLevel": 1,
+        "sinSesion": false
       }
     },
     {
