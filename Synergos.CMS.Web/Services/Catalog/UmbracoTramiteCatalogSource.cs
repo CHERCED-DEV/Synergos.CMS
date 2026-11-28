@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Interfaces;
@@ -66,15 +67,15 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
         string? scope = null,
         CancellationToken cancellationToken = default)
     {
-        var nodes = ResolveNodes();
-        if (nodes.Count == 0)
+        var (portal, nodes) = ResolveNodes();
+        if (portal is null || nodes.Count == 0)
         {
             return Task.FromResult<IReadOnlyList<TramiteDetail>>(Array.Empty<TramiteDetail>());
         }
 
         // Los pasos se resuelven UNA vez por llamada, no uno por trámite: son los mismos tres
         // para todo el catálogo y cada lectura del diccionario es una búsqueda.
-        var stepLabels = ResolveStepLabels();
+        var stepLabels = ResolveStepLabels(CulturaDeLosPasos(portal));
 
         var tramites = new List<TramiteDetail>(nodes.Count);
         foreach (var node in nodes)
@@ -115,14 +116,14 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
     /// <summary>
     /// Los <c>tramitePage</c> publicados bajo el siteRoot configurado.
     /// </summary>
-    private IReadOnlyList<IPublishedContent> ResolveNodes()
+    private (IPublishedContent? Portal, IReadOnlyList<IPublishedContent> Nodes) ResolveNodes()
     {
         if (!_umbracoContextAccessor.TryGetUmbracoContext(out var umbracoContext) || umbracoContext.Content is null)
         {
             // Fuera de un contexto de Umbraco no hay contenido que servir. Catálogo vacío y no
             // una excepción: la pantalla se degrada, no revienta.
             _logger.LogWarning("UmbracoTramiteCatalogSource: sin UmbracoContext; se sirve catálogo vacío.");
-            return Array.Empty<IPublishedContent>();
+            return (null, Array.Empty<IPublishedContent>());
         }
 
         var brandKey = MarcaDelPortal(_settings.CurrentValue);
@@ -135,7 +136,7 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
             _logger.LogError(
                 "UmbracoTramiteCatalogSource: falta Synergos:Catalog:Scopes:{Vertical}. NO se sirve catálogo.",
                 Vertical);
-            return Array.Empty<IPublishedContent>();
+            return (null, Array.Empty<IPublishedContent>());
         }
 
         var siteRoot = BuscarPortal(umbracoContext.Content, brandKey);
@@ -143,10 +144,10 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
         if (siteRoot is null)
         {
             _logger.LogError("UmbracoTramiteCatalogSource: no existe un siteRoot con brandKey '{BrandKey}'.", brandKey);
-            return Array.Empty<IPublishedContent>();
+            return (null, Array.Empty<IPublishedContent>());
         }
 
-        return TramitesDe(siteRoot).ToList();
+        return (siteRoot, TramitesDe(siteRoot).ToList());
     }
 
     /// <summary>El <c>brandKey</c> del <c>siteRoot</c> del portal de trámites, o nulo si el despliegue no lo dice.</summary>
@@ -186,12 +187,9 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
     /// <para>El respaldo NO es defensa de más: el Dictionary se aplica con un Import manual, así
     /// que entre el despliegue del código y ese Import las claves no existen todavía.</para>
     /// </remarks>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Globalization", "CA1304:Specify CultureInfo",
-        Justification = "La sobrecarga SIN CultureInfo resuelve la cultura de la PETICIÓN, que es exactamente lo que se quiere: las etiquetas del Dictionary siguen al idioma de la página que se está pintando (es-CO / en-US). Fijar una cultura las congelaría a una — sería el defecto, no el arreglo (#134).")]
-    private TramiteStepLabels ResolveStepLabels()
+    private TramiteStepLabels ResolveStepLabels(CultureInfo cultura)
     {
-        var dictionary = _dictionaryFactory.CreateDictionary();
+        var dictionary = _dictionaryFactory.CreateDictionary(cultura);
 
         return new TramiteStepLabels(
             SubmitTitle: Translate(dictionary, "Gov.Step.Submit.Title", "Radicar la solicitud"),
@@ -202,7 +200,25 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
                 "Un funcionario valida sus datos y documentos."),
             ResolutionTitle: Translate(dictionary, "Gov.Step.Resolution.Title", "Resolución"),
             ResolutionDetail: Translate(dictionary, "Gov.Step.Resolution.Detail",
-                "Recibe la respuesta y el documento resultante en su carpeta."));
+                "Reciba la respuesta en su carpeta; si el documento es físico, allí se le indica dónde recogerlo."));
+    }
+
+    /// <summary>
+    /// En qué idioma se escriben los pasos (D-VERT-2.1): el de la página si Umbraco enrutó una; si no, el del portal de
+    /// trámites; y si el portal no tiene cultura, el de la petición.
+    /// </summary>
+    /// <remarks>
+    /// La app pide la ficha a <c>/api/gov</c>, que no es una página: la cultura de esa petición es la del servidor, y el
+    /// diccionario contestaba en inglés («Submit the application») a un portal en es-CO. Sigue al idioma de la página
+    /// que se pinta, como antes (#134), cuando hay página.
+    /// </remarks>
+    private CultureInfo CulturaDeLosPasos(IPublishedContent portal)
+    {
+        var deLaPagina = _umbracoContextAccessor.TryGetUmbracoContext(out var contexto)
+            ? contexto.PublishedRequest?.Culture
+            : null;
+        var cultura = !string.IsNullOrWhiteSpace(deLaPagina) ? deLaPagina : portal.Cultures.Keys.FirstOrDefault();
+        return string.IsNullOrWhiteSpace(cultura) ? CultureInfo.CurrentUICulture : CultureInfo.GetCultureInfo(cultura);
     }
 
     private static string Translate(ICultureDictionary dictionary, string key, string fallback)
