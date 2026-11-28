@@ -47,4 +47,6 @@ public sealed record StorefrontProps(
     // Cómo pinta su cabecera dentro del sitio (D-016-V2): «secundaria», sin repetir su marca; «completa», la de siempre.
     [property: CampoSynHost(OrigenDelCampo.Sitio)] string? Cabecera = null,
     // El nivel del título (D-016-Y4): 1 cuando el editor marcó «Es el título de la página»; sin él, la pieza usa el 2.
-    [property: CampoSynHost(OrigenDelCampo.Decision)] int? HeadingLevel = null);
+    [property: CampoSynHost(OrigenDelCampo.Decision)] int? HeadingLevel = null,
+    // Sin sesión (D-016-Z1b): el escritorio del vendedor es el de ejemplo desde el primer pintado; lo marca la vista.
+    [property: CampoSynHost(OrigenDelCampo.Sesion)] bool SinSesion = false);

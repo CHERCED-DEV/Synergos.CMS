@@ -26,6 +26,7 @@
     @if (mediaRef != null)
     {
         var heroSrc = Synergos.CMS.Web.Services.ImagenServida.Url(mediaRef.Url(), 1600);
+        Synergos.CMS.Web.Services.ArribaDelPliegue.Ocupar(Context);
         @* D-016-Z4: la foto del hero es la del LCP: se precarga y se pide con prioridad. *@
         <link rel="preload" as="image" href="@heroSrc" fetchpriority="high" />
         <div class="syn-hero__media">

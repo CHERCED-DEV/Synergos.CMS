@@ -2,6 +2,11 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<IEnumerable<BlockGridItem>>
 @{
     if (Model?.Any() != true) { return; }
+    // D-016-Z4b: la primera grilla de tarjetas de la página (si antes no hubo un hero con foto) marca sus dos primeras
+    // tarjetas como «arriba del pliegue»; la tarjeta sólo lee la marca.
+    var conTarjetas = Model.Any(i => i.Content.ContentType.Alias == "elementCompCard");
+    var marcar = conTarjetas && Synergos.CMS.Web.Services.ArribaDelPliegue.Reclamar(Context);
+    var marcadas = 0;
 }
 
 <div class="umb-block-grid__layout-container">
@@ -20,7 +25,16 @@
                 var partialViewName = "blockgrid/Components/" + item.Content.ContentType.Alias;
                 try
                 {
-                    @await Html.PartialAsync(partialViewName, item)
+                    if (marcar && item.Content.ContentType.Alias == "elementCompCard" && marcadas < Synergos.CMS.Web.Services.ArribaDelPliegue.Tarjetas)
+                    {
+                        marcadas++;
+                        var conMarca = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { [Synergos.CMS.Web.Services.ArribaDelPliegue.MarcaDeLaVista] = true };
+                        @await Html.PartialAsync(partialViewName, item, conMarca)
+                    }
+                    else
+                    {
+                        @await Html.PartialAsync(partialViewName, item)
+                    }
                 }
                 catch (InvalidOperationException)
                 {
