@@ -140,7 +140,7 @@ public sealed class NewsSitemapController : ControllerBase
                 if (string.IsNullOrWhiteSpace(post.Url) || post.Url == "#") continue;
 
                 writer.WriteStartElement("url");
-                writer.WriteElementString("loc", $"{hostBase}{post.Url}");
+                writer.WriteElementString("loc", Synergos.CMS.Web.Services.DireccionDelSitemap.Loc(hostBase, post.Url));
 
                 writer.WriteStartElement("news", "news", NewsNs);
 

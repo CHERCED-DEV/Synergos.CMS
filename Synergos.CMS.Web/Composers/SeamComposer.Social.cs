@@ -106,7 +106,7 @@ public sealed partial class SeamComposer
         // feed —lo que se publica desde la app vive ahi— y el decorador solo mete lo autorado.
         // Y por fuera, lo que la moderación retiró no sale en ningún feed, ni en el catálogo, ni por su id
         // (012-blogs-social, I5).
-        services.AddSingleton<IContentStream>(sp => new StreamSinRetirados(
+        services.AddSingleton(sp => new StreamSinRetirados(
             IsCmsSource(sp, UmbracoSocialContentSource.Vertical)
                 ? new CatalogContentStream(
                     sp.GetRequiredService<ICatalogSource<AuthoredPost>>(),
@@ -114,6 +114,13 @@ public sealed partial class SeamComposer
                     sp.GetRequiredService<StubContentStream>())
                 : sp.GetRequiredService<StubContentStream>(),
             sp.GetRequiredService<IRegistroDeRetirados>()));
+        // Y por fuera, las lecciones de Educación salen firmadas por su instructor, con el nombre del catálogo de cursos:
+        // el stream sólo nombra los perfiles de la red y las firmaba con el id («ins-elena») (D-VERT-1). El catálogo de
+        // cursos siembra y lee sus lecciones en StreamSinRetirados, por debajo de este decorador: si lo hiciera por
+        // encima, sembrar le preguntaría al catálogo, que espera a que termine la siembra.
+        services.AddSingleton<IContentStream>(sp => new AutoresDeLasLecciones(
+            sp.GetRequiredService<StreamSinRetirados>(),
+            () => sp.GetRequiredService<ICourseCatalogProvider>()));
         // Y con el contenido del CMS, quien firma los artículos tiene perfil en la red (012-blogs-social, vuelta de valor).
         services.AddSingleton<ISocialProfileProjection>(sp =>
         {

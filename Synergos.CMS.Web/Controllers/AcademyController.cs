@@ -149,7 +149,7 @@ public sealed class AcademyController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _catalog.SearchAsync(
-            new CourseQuery(Text: q, Category: category, Level: level),
+            new CourseQuery(Text: q, Category: category, Level: NivelDelCatalogo(level)),
             cancellationToken);
 
         var matched = ApplyPriceBracket(result.Courses, price);
@@ -812,9 +812,32 @@ public sealed class AcademyController : ControllerBase
         Description: null,
         Outcomes: null);
 
+    /// <summary>
+    /// El nivel de la consulta en el vocabulario del catálogo (D-VERT-1). La faceta manda la clave que esta API emite
+    /// (<see cref="MapLevel"/>: <c>beginner|intermediate|advanced</c>) y el catálogo guarda el del seed
+    /// (<c>Principiante|Intermedio|Avanzado</c>): sin traducirla, «Avanzado» pedía <c>level=advanced</c> y pintaba 0 cursos.
+    /// Sin nivel, sin filtro; uno desconocido se pasa tal cual y no encuentra nada, como antes.
+    /// </summary>
+    internal static string? NivelDelCatalogo(string? level)
+    {
+        if (string.IsNullOrWhiteSpace(level))
+        {
+            return null;
+        }
+
+        var limpio = level.Trim();
+        return limpio.ToLowerInvariant() switch
+        {
+            "advanced" or "avanzado" => "Avanzado",
+            "intermediate" or "intermedio" => "Intermedio",
+            "beginner" or "principiante" => "Principiante",
+            _ => limpio,
+        };
+    }
+
     // Vocabulario de nivel que la UI lee: 'beginner' | 'intermediate' | 'advanced'.
     // La data del catálogo viene en español (Principiante/Intermedio/Avanzado).
-    private static string MapLevel(string? level) => (level ?? string.Empty).Trim().ToLowerInvariant() switch
+    internal static string MapLevel(string? level) => (level ?? string.Empty).Trim().ToLowerInvariant() switch
     {
         // Reconoce también lo que ESTE MISMO método emite. Era una bomba de relojería: un
         // catálogo que sirviera "advanced" —que es lo que el schema de `coursePage` le pide al
