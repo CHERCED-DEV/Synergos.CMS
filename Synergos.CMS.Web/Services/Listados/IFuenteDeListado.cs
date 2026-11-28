@@ -21,6 +21,12 @@ public interface IFuenteDeListado
 
     /// <summary>Las filas para esta petición, filtradas por su consulta si la trae.</summary>
     IReadOnlyList<FilaDelListado> Filas(PeticionDelListado peticion);
+
+    /// <summary>
+    /// El JSON-LD (schema.org) de las mismas filas, o <c>null</c> si la fuente no tiene un tipo que las diga (D-016-Z6).
+    /// Dice sólo lo que cada fila muestra.
+    /// </summary>
+    string? DatosEstructurados(PeticionDelListado peticion) => null;
 }
 
 /// <summary>Lo que una fuente necesita saber de la petición.</summary>

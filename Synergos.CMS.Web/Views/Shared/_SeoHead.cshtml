@@ -30,6 +30,7 @@
    ejecución y estas vistas no se compilan en el build. *@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
 @inject Synergos.CMS.Interfaces.IBrandingProvider Branding
+@inject Synergos.CMS.Interfaces.IBrandThemeProvider ThemeProvider
 @{
 // El runtime compila las vistas SIN contexto nullable; ver Views/_ViewImports.cshtml.
 #nullable enable
@@ -165,9 +166,12 @@ else
     orgPayload.Append("{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",");
     orgPayload.Append($"\"name\":{System.Text.Json.JsonSerializer.Serialize(siteName)},");
     orgPayload.Append($"\"url\":{System.Text.Json.JsonSerializer.Serialize(siteUrl)}");
-    if (!string.IsNullOrWhiteSpace(ogImageUrl))
+    @* D-016-Z5: el logo es el medio de logo del sitio, el mismo que pinta la cabecera; no la foto para compartir. *@
+    var logoDelSitio = Synergos.CMS.Web.Services.DatosEstructurados.Logo(ThemeProvider.GetThemeForBrand(brand.Key));
+    if (!string.IsNullOrWhiteSpace(logoDelSitio))
     {
-        orgPayload.Append($",\"logo\":{System.Text.Json.JsonSerializer.Serialize(ogImageUrl)}");
+        var logoAbsoluto = logoDelSitio.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? logoDelSitio : $"{siteUrl}{logoDelSitio}";
+        orgPayload.Append($",\"logo\":{System.Text.Json.JsonSerializer.Serialize(logoAbsoluto)}");
     }
     orgPayload.Append("}");
 

@@ -58,17 +58,20 @@ public sealed class DataGridResolutor : IResolutorSynHost<DataGridProps>
 
         var cultura = CultureInfo.CurrentUICulture;
         var diccionario = _diccionarios.CreateDictionary(cultura);
-        var filas = fuente.Filas(new PeticionDelListado(
+        var peticion = new PeticionDelListado(
             Consulta: Consulta(),
             Cultura: cultura,
             Zona: _listados.Value.Zona() ?? TimeZoneInfo.Utc,
-            Rotulo: (clave, respaldo) => diccionario[clave] is { Length: > 0 } texto && texto != clave ? texto : respaldo));
+            Rotulo: (clave, respaldo) => diccionario[clave] is { Length: > 0 } texto && texto != clave ? texto : respaldo);
+        var filas = fuente.Filas(peticion);
 
-        // Las mismas filas, en HTML: lo que se ve sin JavaScript y lo que indexa un buscador.
+        // Las mismas filas, en HTML: lo que se ve sin JavaScript y lo que indexa un buscador; y en schema.org, si la
+        // fuente tiene un tipo que las diga (D-016-Z6).
         var aria = diccionario["DataGrid.Aria"] is { Length: > 0 } a && a != "DataGrid.Aria" ? a : "Listado";
         return new ElementoResuelto<DataGridProps>(
             new DataGridProps(filas.Count > 0 ? filas : null),
-            RespaldoHtml: SynHostFallbackBuilder.Listado(filas, aria));
+            RespaldoHtml: SynHostFallbackBuilder.Listado(filas, aria),
+            DatosEstructurados: filas.Count > 0 ? fuente.DatosEstructurados(peticion) : null);
     }
 
     /// <summary>El <c>?q</c> de la página, recortado; el buscador la recarga con él.</summary>

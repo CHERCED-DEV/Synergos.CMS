@@ -18,12 +18,7 @@ public sealed class CursosDelCatalogo : IFuenteDeListado
     public IReadOnlyList<FilaDelListado> Filas(PeticionDelListado peticion)
     {
         ArgumentNullException.ThrowIfNull(peticion);
-        // El proveedor es asíncrono por contrato y los de este CMS responden en memoria; el
-        // resolver de un elemento es síncrono (se llama desde la vista).
-        var resultado = _catalogo.SearchAsync(new CourseQuery(Text: peticion.Consulta)).GetAwaiter().GetResult();
-
-        return resultado.Courses
-            .Where(c => FormatoDelListado.Responde(peticion.Consulta, c.Title, c.Category, c.Level, c.InstructorName))
+        return Cursos(peticion)
             .Select(c => new FilaDelListado(
                 Id: c.Id,
                 Title: c.Title,
@@ -39,6 +34,22 @@ public sealed class CursosDelCatalogo : IFuenteDeListado
                         : FormatoDelListado.Precio(c.Price, c.Currency, peticion.Cultura)),
                 ]))
             .ToList();
+    }
+
+    /// <summary>Un Course por fila: su nombre, su nivel, su duración y su precio, lo que la fila muestra (D-016-Z6).</summary>
+    public string? DatosEstructurados(PeticionDelListado peticion)
+    {
+        ArgumentNullException.ThrowIfNull(peticion);
+        return DatosDelListado.Grafo(Cursos(peticion).Select(DatosDelListado.Curso));
+    }
+
+    private IEnumerable<CourseSummary> Cursos(PeticionDelListado peticion)
+    {
+        // El proveedor es asíncrono por contrato y los de este CMS responden en memoria; el
+        // resolver de un elemento es síncrono (se llama desde la vista).
+        var resultado = _catalogo.SearchAsync(new CourseQuery(Text: peticion.Consulta)).GetAwaiter().GetResult();
+        return resultado.Courses
+            .Where(c => FormatoDelListado.Responde(peticion.Consulta, c.Title, c.Category, c.Level, c.InstructorName));
     }
 }
 
@@ -62,13 +73,7 @@ public sealed class EventosDelCatalogo : IFuenteDeListado
     public IReadOnlyList<FilaDelListado> Filas(PeticionDelListado peticion)
     {
         ArgumentNullException.ThrowIfNull(peticion);
-        var eventos = _catalogo.SearchAsync(peticion.Consulta).GetAwaiter().GetResult();
-        var ahora = _reloj.GetUtcNow();
-
-        return eventos
-            .Where(e => e.StartUtc > ahora)
-            .Where(e => FormatoDelListado.Responde(peticion.Consulta, e.Title, e.Category, e.City, e.Venue))
-            .OrderBy(e => e.StartUtc)
+        return Proximos(peticion)
             .Select(e => new FilaDelListado(
                 Id: e.Id,
                 Title: e.Title,
@@ -82,6 +87,23 @@ public sealed class EventosDelCatalogo : IFuenteDeListado
                     new(peticion.Rotulo("DataGrid.PriceFrom", "Desde"), FormatoDelListado.Precio(e.PriceFrom, e.Currency, peticion.Cultura)),
                 ]))
             .ToList();
+    }
+
+    /// <summary>Un Event por fila: su nombre, su día, su lugar y su precio desde, lo que la fila muestra (D-016-Z6).</summary>
+    public string? DatosEstructurados(PeticionDelListado peticion)
+    {
+        ArgumentNullException.ThrowIfNull(peticion);
+        return DatosDelListado.Grafo(Proximos(peticion).Select(e => DatosDelListado.Evento(e, peticion.Zona)));
+    }
+
+    private IEnumerable<EventSummary> Proximos(PeticionDelListado peticion)
+    {
+        var eventos = _catalogo.SearchAsync(peticion.Consulta).GetAwaiter().GetResult();
+        var ahora = _reloj.GetUtcNow();
+        return eventos
+            .Where(e => e.StartUtc > ahora)
+            .Where(e => FormatoDelListado.Responde(peticion.Consulta, e.Title, e.Category, e.City, e.Venue))
+            .OrderBy(e => e.StartUtc);
     }
 }
 

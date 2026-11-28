@@ -24,6 +24,9 @@
    ejecución y estas vistas no se compilan en el build. *@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
 @inject Microsoft.Extensions.Options.IOptions<Synergos.CMS.Application.Configuration.CartSettings> CartSettingsOpt
+@inject Microsoft.Extensions.Options.IOptions<Synergos.CMS.Application.Configuration.ListadosSettings> ListadosOpt
+@inject Synergos.CMS.Interfaces.IBrandingProvider Branding
+@inject Synergos.CMS.Interfaces.IBrandThemeProvider ThemeProvider
 @{
 // El runtime compila las vistas SIN contexto nullable; ver Views/_ViewImports.cshtml.
 #nullable enable
@@ -52,21 +55,34 @@
             var excerpt = page.Value<string>("excerpt");
             var heroImage = page.Value<IPublishedContent>("heroImage");
             var heroUrl = heroImage?.Url(mode: UrlMode.Absolute);
+            // D-016-Z5: las fechas con la zona del sitio (-05:00). La de publicación la escribe el editor en la hora del
+            // sitio; la de modificación la pone Umbraco en la hora del servidor.
+            var zona = ListadosOpt.Value.Zona() ?? TimeZoneInfo.Utc;
 #nullable enable
-            DateTime? publishDate = DateTime.TryParse(page.Value<string>("publishDate"), out var pd) ? pd : page.CreateDate;
-            var modifiedDate = page.UpdateDate;
+            DateTime? publishDate = DateTime.TryParse(page.Value<string>("publishDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var pd) ? pd : null;
+            var datePublished = publishDate.HasValue
+                ? Synergos.CMS.Web.Services.DatosEstructurados.Fecha(publishDate.Value, zona, zona)
+                : Synergos.CMS.Web.Services.DatosEstructurados.Fecha(page.CreateDate, TimeZoneInfo.Local, zona);
+            var dateModified = Synergos.CMS.Web.Services.DatosEstructurados.Fecha(page.UpdateDate, TimeZoneInfo.Local, zona);
+            // El autor es quien firma, el perfil que la página enlaza; no el sitio.
+            var autor = page.Value<IPublishedContent>("authorRef");
+            var nombreDelAutor = autor?.Value<string>("authorName") is { Length: > 0 } n ? n : autor?.Name;
+            var autorJson = autor is null ? null : Synergos.CMS.Web.Services.DatosEstructurados.Autor(
+                nombreDelAutor, AbsoluteUrl(autor.Url()), autor.Value<bool>(Synergos.CMS.Web.Services.DatosEstructurados.AliasEsUnEquipo));
+            var logoDelSitio = Synergos.CMS.Web.Services.DatosEstructurados.Logo(ThemeProvider.GetThemeForBrand(Branding.GetCurrent().Key));
             var pageUrl = AbsoluteUrl(page.Url());
             var sb = new System.Text.StringBuilder();
             sb.Append("{\"@context\":\"https://schema.org\",\"@type\":\"Article\",");
             sb.Append($"\"headline\":{Json(headline)}");
             if (!string.IsNullOrWhiteSpace(excerpt)) sb.Append($",\"description\":{Json(excerpt)}");
             if (!string.IsNullOrWhiteSpace(heroUrl)) sb.Append($",\"image\":{Json(heroUrl)}");
-            if (publishDate.HasValue) sb.Append($",\"datePublished\":{Json(publishDate.Value.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture))}");
-            sb.Append($",\"dateModified\":{Json(modifiedDate.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture))}");
+            sb.Append($",\"datePublished\":{Json(datePublished)}");
+            sb.Append($",\"dateModified\":{Json(dateModified)}");
             if (!string.IsNullOrWhiteSpace(pageUrl)) sb.Append($",\"mainEntityOfPage\":{Json(pageUrl)}");
-            sb.Append($",\"author\":{{\"@type\":\"Organization\",\"name\":{Json(siteName)}}}");
-            sb.Append($",\"publisher\":{{\"@type\":\"Organization\",\"name\":{Json(siteName)}}}");
-            sb.Append("}");
+            if (autorJson is not null) sb.Append($",\"author\":{autorJson}");
+            sb.Append($",\"publisher\":{{\"@type\":\"Organization\",\"name\":{Json(siteName)}");
+            if (!string.IsNullOrWhiteSpace(logoDelSitio)) sb.Append($",\"logo\":{Json(AbsoluteUrl(logoDelSitio))}");
+            sb.Append("}}");
             <script type="application/ld+json">@Html.Raw(sb.ToString())</script>
         }
         break;
