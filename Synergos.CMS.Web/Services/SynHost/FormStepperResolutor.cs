@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Options;
+using System.Globalization;
 using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Interfaces;
 using Synergos.CMS.Interfaces.SynHost;
+using Umbraco.Cms.Core.Dictionary;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace Synergos.CMS.Web.Services.SynHost;
@@ -22,17 +24,20 @@ public sealed class FormStepperResolutor : IResolutorSynHost<FormStepperProps>
     private readonly INegocioDelSitio<NegocioDeFormStepper> _negocio;
     private readonly IOptions<FormsSettings> _formularios;
     private readonly ILogger<FormStepperResolutor> _log;
+    private readonly ICultureDictionaryFactory? _diccionarios;
 
     public FormStepperResolutor(
         IPublishedValueFallback fallback,
         INegocioDelSitio<NegocioDeFormStepper> negocio,
         IOptions<FormsSettings> formularios,
-        ILogger<FormStepperResolutor> log)
+        ILogger<FormStepperResolutor> log,
+        ICultureDictionaryFactory? diccionarios = null)
     {
         _fallback = fallback;
         _negocio = negocio;
         _formularios = formularios;
         _log = log;
+        _diccionarios = diccionarios;
     }
 
     public ElementoResuelto<FormStepperProps> Resolver(IPublishedElement elemento)
@@ -45,14 +50,30 @@ public sealed class FormStepperResolutor : IResolutorSynHost<FormStepperProps>
             .ToList();
 
         var formKey = editor.Texto("formInternalKey");
-        return new ElementoResuelto<FormStepperProps>(new FormStepperProps(
-            FormKey: formKey,
-            Steps: pasos.Count > 0 ? pasos : null,
-            AllowSkip: editor.Interruptor("allowSkip") ? true : null,
-            ApiBase: _negocio.Actual().ApiBase,
-            HoneypotField: _formularios.Value.HoneypotFieldName,
-            // D-016-C24: sólo el formulario que lo declara toma campos de la dirección (Synergos:Forms:CamposDesdeLaDireccion).
-            PrefillFromQuery: _formularios.Value.CamposDesdeLaDireccionDe(formKey)));
+        return new ElementoResuelto<FormStepperProps>(
+            new FormStepperProps(
+                FormKey: formKey,
+                Steps: pasos.Count > 0 ? pasos : null,
+                AllowSkip: editor.Interruptor("allowSkip") ? true : null,
+                ApiBase: _negocio.Actual().ApiBase,
+                HoneypotField: _formularios.Value.HoneypotFieldName,
+                // D-016-C24: sólo el formulario que lo declara toma campos de la dirección (Synergos:Forms:CamposDesdeLaDireccion).
+                PrefillFromQuery: _formularios.Value.CamposDesdeLaDireccionDe(formKey)),
+            // D-016-Z1c: el formulario como la app lo abre, para que no mida 0 hasta montar.
+            RespaldoHtml: SynHostFallbackBuilder.FormularioPorPasos(pasos.Count > 0 ? pasos : null, Textos()));
+    }
+
+    /// <summary>Los textos de la app (<c>Form.*</c>), del diccionario; sin traducción, los mismos respaldos que ella.</summary>
+    private TextosDelFormulario Textos()
+    {
+        var diccionario = _diccionarios?.CreateDictionary(CultureInfo.CurrentUICulture);
+        string Rotulo(string clave, string respaldo)
+            => diccionario?[clave] is { Length: > 0 } texto && texto != clave ? texto : respaldo;
+        return new TextosDelFormulario(
+            Atras: Rotulo("Form.Actions.Back", "Atrás"),
+            Siguiente: Rotulo("Form.Actions.Next", "Siguiente"),
+            Enviar: Rotulo("Form.Submit", "Enviar"),
+            ElegirUnaOpcion: Rotulo("Form.Placeholders.SelectOption", "Selecciona una opción"));
     }
 
     /// <summary>Un paso con título y al menos un campo; si no, no se pinta.</summary>

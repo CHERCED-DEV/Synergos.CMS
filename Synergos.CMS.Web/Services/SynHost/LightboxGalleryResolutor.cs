@@ -1,4 +1,6 @@
+using System.Globalization;
 using Synergos.CMS.Interfaces.SynHost;
+using Umbraco.Cms.Core.Dictionary;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace Synergos.CMS.Web.Services.SynHost;
@@ -12,19 +14,31 @@ public sealed class LightboxGalleryResolutor : IResolutorSynHost<LightboxGallery
 {
     private readonly IPublishedValueFallback _fallback;
     private readonly ILogger<LightboxGalleryResolutor> _log;
+    private readonly ICultureDictionaryFactory? _diccionarios;
 
-    public LightboxGalleryResolutor(IPublishedValueFallback fallback, ILogger<LightboxGalleryResolutor> log)
+    public LightboxGalleryResolutor(
+        IPublishedValueFallback fallback,
+        ILogger<LightboxGalleryResolutor> log,
+        ICultureDictionaryFactory? diccionarios = null)
     {
         _fallback = fallback;
         _log = log;
+        _diccionarios = diccionarios;
     }
 
     public ElementoResuelto<LightboxGalleryProps> Resolver(IPublishedElement elemento)
     {
         var editor = new LectorDelEditor(elemento, _fallback, _log);
-        return new ElementoResuelto<LightboxGalleryProps>(new LightboxGalleryProps(
+        var props = new LightboxGalleryProps(
             Images: Imagenes(editor),
-            Columns: editor.EnteroPositivo("columns")));
+            Columns: editor.EnteroPositivo("columns"));
+
+        // D-016-Z1c: las mismas fotos en la grilla de la app, para que la galería no mida 0 hasta montar.
+        var diccionario = _diccionarios?.CreateDictionary(CultureInfo.CurrentUICulture);
+        var aria = diccionario?["Gallery.Aria"] is { Length: > 0 } a && a != "Gallery.Aria" ? a : "Galería de imágenes";
+        return new ElementoResuelto<LightboxGalleryProps>(
+            props,
+            RespaldoHtml: SynHostFallbackBuilder.Galeria(props.Images, props.Columns, aria));
     }
 
     private static IReadOnlyList<LightboxGalleryImage>? Imagenes(LectorDelEditor editor)
