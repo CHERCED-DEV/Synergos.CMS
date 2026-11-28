@@ -19,6 +19,9 @@ public sealed partial class SeamComposer
         builder.Services.AddSeccionDeNegocio<ReservaFeatureSettings, NegocioDeReserva>(
             builder.Config.GetSection("Synergos:Features:Reserva"));
 
+        // Los servicios del sitio, para el bloque fuera de una ficha («Reservar», D-011-R1).
+        builder.Services.AddSingleton<IFichasReservablesDelSitio, FichasReservablesDelSitio>();
+
         // La OFERTA: hay destino sólo si el despliegue dice dónde vive el orquestador (Synergos:Reservas:BaseUrl,
         // la misma clave con la que la puerta lo encuentra). Sin él, publicar una ficha no sale a la red.
         // Diez segundos: quien espera es el editor que publica, y una oferta que no salió se repara republicando.

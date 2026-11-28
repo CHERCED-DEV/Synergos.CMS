@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Synergos.CMS.Application.Configuration;
@@ -7,9 +6,9 @@ using Synergos.CMS.Web.Services;
 namespace Synergos.CMS.Tests.Services;
 
 /// <summary>
-/// «Reservar ahora» de cada ficha de Booking lleva al formulario de reserva con su servicio ya elegido (016, D-016-C24).
-/// Lo que el repo versiona (uSync) cruza tres cosas: el enlace de la ficha, una opción REAL del campo «Servicio» del
-/// formulario <c>reserva-cita</c>, y la configuración que deja a ese formulario, y sólo a él, leer la dirección.
+/// «Reservar ahora» de cada ficha de Booking lleva a «Reservar» con su servicio ya elegido (016, D-016-C24). Desde 011
+/// (D-011-R1) quien lo elige es el bloque de reserva, que reemplazó al formulario <c>reserva-cita</c> en esa página; la
+/// configuración que deja a ese formulario leer la dirección se queda, desconectada, para cuando vuelva a montarse.
 /// </summary>
 public sealed class ReservarDesdeLaFichaTests
 {
@@ -28,26 +27,38 @@ public sealed class ReservarDesdeLaFichaTests
 
     private static string PorKey(Guid key) => Contenido.Single(x => x.Contains($"<Content Key=\"{key}\"", StringComparison.Ordinal));
 
-    /// <summary>Las opciones del campo «servicio» del formulario <c>reserva-cita</c>, tal como las guarda el repo.</summary>
-    private static IReadOnlyList<string> OpcionesDelServicio()
-    {
-        var formulario = Contenido.Single(x => x.Contains("\"formInternalKey\": \"reserva-cita\"", StringComparison.Ordinal));
-        var campo = Regex.Match(formulario, "\"fieldName\": \"servicio\",\\s*\"fieldOptions\": (\"(?:[^\"\\\\]|\\\\.)*\")");
-        Assert.True(campo.Success, "El formulario reserva-cita no tiene su campo «servicio» con opciones.");
-        return JsonNode.Parse(campo.Groups[1].Value)!.GetValue<string>().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
+    private const string BloqueDeReserva = "17750fbc-fb0c-44a3-9f0c-59d9e5928ce1";
+    private const string FormularioPorPasos = "805dafc6-0b8b-4ff2-8f02-f43ace8ff8fd";
+    private static readonly Guid Reservar = Guid.Parse("3eb511b4-8ffd-47ab-ae4a-955965653270");
 
+    /// <summary>El nombre del nodo, que es el del servicio que ofrece <c>&lt;synergos-reserva&gt;</c>.</summary>
+    private static string NombreDe(string config) => Regex.Match(config, "<Content Key=\"[^\"]+\" Alias=\"([^\"]+)\"").Groups[1].Value;
+
+    /// <summary>La regla de <c>servicioDelEnlace</c> en la app: sin tildes ni mayúsculas, el nombre entero o su único comienzo.</summary>
+    private static string Normalizado(string texto)
+        => new string(texto.Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            .ToArray()).ToLowerInvariant().Trim();
+
+    /// <summary>
+    /// 011 (D-011-R1): en «Reservar» el bloque de reserva reemplaza al formulario, y <c>?servicio=</c> elige entre los
+    /// servicios reservables del sitio por su nombre. Cada «Reservar ahora» nombra el comienzo de su ficha y de ninguna otra.
+    /// </summary>
     [Fact]
-    public void Cada_ficha_reserva_una_opcion_del_formulario_y_cubren_todas()
+    public void Cada_ficha_reserva_su_servicio_en_el_bloque_de_reservar()
     {
-        var opciones = OpcionesDelServicio();
+        var nombres = DevContenidoDeVerticales.ServiciosDeBooking.ToDictionary(s => s.Ficha, s => Normalizado(NombreDe(PorKey(s.Ficha))));
 
         foreach (var (ficha, servicio) in DevContenidoDeVerticales.ServiciosDeBooking)
         {
-            Assert.Contains(servicio, opciones);
             Assert.Contains($"\"url\": \"{DevContenidoDeVerticales.ReservarElServicio(servicio)}\"", PorKey(ficha), StringComparison.Ordinal);
+            var eligen = nombres.Where(n => n.Value.StartsWith(Normalizado(servicio), StringComparison.Ordinal)).Select(n => n.Key).ToList();
+            Assert.Equal([ficha], eligen);
         }
-        Assert.Equal(opciones.Order(StringComparer.Ordinal), DevContenidoDeVerticales.ServiciosDeBooking.Select(s => s.Servicio).Order(StringComparer.Ordinal));
+
+        var reservar = PorKey(Reservar);
+        Assert.Contains($"\"contentTypeKey\": \"{BloqueDeReserva}\"", reservar, StringComparison.Ordinal);
+        Assert.DoesNotContain(FormularioPorPasos, reservar, StringComparison.Ordinal);
     }
 
     [Fact]

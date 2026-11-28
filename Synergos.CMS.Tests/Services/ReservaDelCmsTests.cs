@@ -9,6 +9,7 @@ using Synergos.CMS.Interfaces;
 using Synergos.CMS.Interfaces.SynHost;
 using Synergos.CMS.Tests.Services.SynHost;
 using Synergos.CMS.Web.Services.Puerta;
+using Synergos.CMS.Web.Services.Reservas;
 using Synergos.CMS.Web.Services.SynHost;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Routing;
@@ -109,6 +110,111 @@ public sealed class ReservaDelCmsTests
         Assert.Equal(Masaje.ToString("D"), Assert.IsType<ServicioReservable>(servicio).Id);
     }
 
+    // ── Fuera de una ficha: los servicios del sitio (D-011-R1) ───────────────────────────────
+
+    [Fact]
+    public void Fuera_de_una_ficha_y_sin_elegir_viajan_los_servicios_reservables_y_completos_del_sitio()
+    {
+        var masaje = FichaReservable(Masaje, "Masaje terapéutico · 60 min");
+        var asesoria = FichaReservable(Guid.NewGuid(), "Asesoría express · 30 min", duracion: 30);
+        var incompleta = FichaReservable(Guid.NewGuid(), "Sala de reuniones · 2 h", duracion: 0);
+        var sinMarcar = FichaReservable(Guid.NewGuid(), "Auditorio · jornada", reservable: false);
+
+        var props = Resolver(Declarado(CaminoDeReserva.Puerta), Puerta(true), ElementoFalso.Con(("heading", "Reserva tu cita")),
+            Pagina("Reservar"), Sitio(masaje, incompleta, asesoria, sinMarcar));
+
+        Assert.Null(props.Servicio);
+        Assert.Equal([("Masaje terapéutico · 60 min", 60), ("Asesoría express · 30 min", 30)],
+            props.Servicios!.Select(s => (s.Nombre, s.DuracionMinutos)));
+    }
+
+    [Fact]
+    public void En_una_ficha_o_con_una_ficha_elegida_se_ofrece_esa_sola_y_no_las_del_sitio()
+    {
+        var sitio = Sitio(FichaReservable(Guid.NewGuid(), "Asesoría express · 30 min", duracion: 30));
+        var enLaFicha = FichaReservable(Masaje, "Masaje terapéutico · 60 min");
+        var fichaSinMarcar = FichaReservable(Guid.NewGuid(), "Auditorio · jornada", reservable: false);
+        var bloque = ElementoFalso.Con(("heading", "Reserva tu cita"));
+
+        foreach (var props in new[]
+        {
+            Resolver(Declarado(CaminoDeReserva.Puerta), Puerta(true), bloque, enLaFicha, sitio),
+            Resolver(Declarado(CaminoDeReserva.Puerta), Puerta(true), Bloque(), Pagina("Reservar"), sitio),
+        })
+        {
+            Assert.Equal(Masaje.ToString("D"), props.Servicio?.Id);
+            Assert.Equal([Masaje.ToString("D")], props.Servicios!.Select(s => s.Id));
+        }
+        var sinMarcar = Resolver(Declarado(CaminoDeReserva.Puerta), Puerta(true), bloque, fichaSinMarcar, sitio);
+        Assert.Null(sinMarcar.Servicio);
+        Assert.Null(sinMarcar.Servicios);
+    }
+
+    [Fact]
+    public void Un_sitio_sin_servicios_reservables_no_manda_una_lista_vacia()
+        => Assert.Null(Resolver(Declarado(CaminoDeReserva.Puerta), Puerta(true), ElementoFalso.Con(("heading", "Reserva tu cita")),
+            Pagina("Reservar"), Sitio(FichaReservable(Guid.NewGuid(), "Auditorio · jornada", reservable: false))).Servicios);
+
+    // ── El respaldo SSR (D-011-R1): la pantalla con la que abre la app, sin inventar la agenda ──
+
+    [Fact]
+    public void El_respaldo_de_una_ficha_es_la_pantalla_de_elegir_sin_dias_ni_horas_ni_precio()
+    {
+        var html = Respaldo(Declarado(CaminoDeReserva.Puerta), Puerta(true), Bloque());
+
+        Assert.Contains("data-syn-ssr-fallback=\"true\"", html, StringComparison.Ordinal);
+        Assert.Contains(" inert>", html, StringComparison.Ordinal);
+        Assert.Contains("<h2 class=\"syn-ssr-reserva__titulo\">Reserva tu cita</h2>", html, StringComparison.Ordinal);
+        Assert.Contains("Masaje terapéutico · 60 min".Replace("é", "&#233;").Replace("·", "&#183;"), html, StringComparison.Ordinal);
+        Assert.Contains("Duraci&#243;n: 60 min", html, StringComparison.Ordinal);
+        Assert.Contains("Inicia sesi&#243;n para reservar", html, StringComparison.Ordinal);
+        Assert.Equal(2, CuentaDe(html, "<select"));
+        Assert.Equal(1, CuentaDe(html, " disabled>"));
+        Assert.Equal(2, CuentaDe(html, "<option"));
+        Assert.DoesNotMatch(@"\d{2}:\d{2}|\$|COP|libre", html);
+    }
+
+    [Fact]
+    public void El_respaldo_de_reservar_pide_primero_el_servicio()
+    {
+        var html = Respaldo(Declarado(CaminoDeReserva.Puerta), Puerta(true), ElementoFalso.Con(("heading", "Reserva tu cita")),
+            Pagina("Reservar"), Sitio(FichaReservable(Masaje, "Masaje terapéutico · 60 min")));
+
+        Assert.Contains("<span class=\"syn-ssr-reserva__elige-rotulo\">Servicio</span>", html, StringComparison.Ordinal);
+        Assert.Equal(3, CuentaDe(html, "<select"));
+        Assert.Equal(2, CuentaDe(html, " disabled>"));
+        Assert.DoesNotContain("syn-ssr-reserva__servicio", html, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(CaminoDeReserva.Puerta, false, true, "La reserva en l&#237;nea no est&#225; disponible ahora.", "/synergos/contacto/")]
+    [InlineData(CaminoDeReserva.Puerta, false, false, "La reserva en l&#237;nea no est&#225; disponible ahora.", null)]
+    [InlineData(CaminoDeReserva.Apagada, true, true, null, "/synergos/contacto/")]
+    [InlineData(CaminoDeReserva.Apagada, true, false, "La reserva en l&#237;nea no est&#225; disponible ahora.", null)]
+    public void Sin_la_puerta_el_respaldo_lo_dice_con_el_enlace_alternativo_y_sin_horario(
+        string declarado, bool laPuertaAbre, bool conEnlace, string? nota, string? enlace)
+    {
+        var bloque = conEnlace ? Bloque(enlace: "/synergos/contacto/") : Bloque(enlace: null);
+
+        var html = Respaldo(Declarado(declarado), Puerta(laPuertaAbre), bloque);
+
+        Assert.Equal(nota is not null, html.Contains("syn-ssr-reserva__nota", StringComparison.Ordinal));
+        if (nota is not null) Assert.Contains(nota, html, StringComparison.Ordinal);
+        if (enlace is null) Assert.DoesNotContain("syn-ssr-reserva__cta", html, StringComparison.Ordinal);
+        else Assert.Contains($"href=\"{enlace}\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<select", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void El_respaldo_escapa_lo_que_escribio_el_editor()
+    {
+        var html = Respaldo(Declarado(CaminoDeReserva.Puerta), Puerta(true), ElementoFalso.Con(("heading", "<script>x</script>")),
+            Pagina("Reservar"), Sitio());
+
+        Assert.DoesNotContain("<script>", html, StringComparison.Ordinal);
+        Assert.Contains("&lt;script&gt;", html, StringComparison.Ordinal);
+    }
+
     // ── La puerta y el enlace del aviso (T010, T014) ─────────────────────────────────────────
 
     [Fact]
@@ -164,19 +270,54 @@ public sealed class ReservaDelCmsTests
     }
 
     private static IPublishedElement Bloque(
-        bool reservable = true, int duracion = 60, string abre = "08:00", string cierra = "18:00")
+        bool reservable = true, int duracion = 60, string abre = "08:00", string cierra = "18:00", string? enlace = "/booking/contacto/")
         => ElementoFalso.Con(
             ("heading", "Reserva tu cita"),
             ("servicio", ElementoFalso.Ficha(Masaje, "Masaje terapéutico · 60 min",
                 ("reservable", reservable), ("duracionMinutos", duracion),
                 ("diasDeAtencion", new[] { "lunes", "miércoles", "sábado", "festivo" }), ("abre", abre), ("cierra", cierra))),
-            ("enlaceAlternativo", ElementoFalso.Enlace("/booking/contacto/", "Escríbenos")));
+            ("enlaceAlternativo", enlace is null ? null : ElementoFalso.Enlace(enlace, "Escríbenos")));
+
+    /// <summary>Una ficha con la composición «reservable», marcada o no.</summary>
+    private static IPublishedContent FichaReservable(Guid key, string nombre, bool reservable = true, int duracion = 60)
+        => ElementoFalso.Ficha(key, nombre,
+            ("reservable", reservable), ("duracionMinutos", duracion), ("diasDeAtencion", new[] { "lunes", "viernes" }),
+            ("abre", "08:00"), ("cierra", "18:00"));
+
+    /// <summary>Una página que no es una ficha: no tiene ninguna propiedad de la composición.</summary>
+    private static IPublishedContent Pagina(string nombre)
+    {
+        var pagina = ElementoFalso.Ficha(Guid.NewGuid(), nombre);
+        pagina.GetProperty(Arg.Any<string>()).Returns((IPublishedProperty?)null);
+        // HasProperty mira el TIPO de la página, no sus valores.
+        pagina.ContentType.GetPropertyType(Arg.Any<string>()).Returns((IPublishedPropertyType?)null);
+        return pagina;
+    }
+
+    private static IFichasReservablesDelSitio Sitio(params IPublishedContent[] fichas)
+    {
+        var sitio = Substitute.For<IFichasReservablesDelSitio>();
+        sitio.De(Arg.Any<IPublishedContent>()).Returns(fichas);
+        return sitio;
+    }
 
     private static ReservaProps Resolver(
-        INegocioDelSitio<NegocioDeReserva> negocio, IPuertaDeLosFlujos puerta, IPublishedElement bloque, IPublishedContent? pagina = null)
-        => new ReservaResolutor(ElementoFalso.Fallback, negocio, puerta, Options.Create(new ListadosSettings()), Contexto(pagina),
-                NullLogger<ReservaResolutor>.Instance)
-            .Resolver(bloque).Props;
+        INegocioDelSitio<NegocioDeReserva> negocio, IPuertaDeLosFlujos puerta, IPublishedElement bloque, IPublishedContent? pagina = null,
+        IFichasReservablesDelSitio? sitio = null)
+        => Resolutor(negocio, puerta, pagina, sitio).Resolver(bloque).Props;
+
+    private static string Respaldo(
+        INegocioDelSitio<NegocioDeReserva> negocio, IPuertaDeLosFlujos puerta, IPublishedElement bloque, IPublishedContent? pagina = null,
+        IFichasReservablesDelSitio? sitio = null)
+        => Resolutor(negocio, puerta, pagina, sitio).Resolver(bloque).RespaldoHtml!;
+
+    private static ReservaResolutor Resolutor(
+        INegocioDelSitio<NegocioDeReserva> negocio, IPuertaDeLosFlujos puerta, IPublishedContent? pagina, IFichasReservablesDelSitio? sitio)
+        => new(ElementoFalso.Fallback, negocio, puerta, Options.Create(new ListadosSettings()), Contexto(pagina), sitio ?? Sitio(),
+            NullLogger<ReservaResolutor>.Instance);
+
+    private static int CuentaDe(string texto, string trozo)
+        => (texto.Length - texto.Replace(trozo, string.Empty, StringComparison.Ordinal).Length) / trozo.Length;
 
     /// <summary>El contexto de una petición que pinta <paramref name="pagina"/> (sin página: fuera de una petición).</summary>
     private static IUmbracoContextAccessor Contexto(IPublishedContent? pagina)
