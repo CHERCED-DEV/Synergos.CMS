@@ -8,7 +8,7 @@
     var messageCode = ViewData["MessageCode"] as string;
 }
 <!DOCTYPE html>
-<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+<html lang="@Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture)">
 <head>
     @await Html.PartialAsync("_AdminHead")
     <title>Webhook test harness · Synergos</title>

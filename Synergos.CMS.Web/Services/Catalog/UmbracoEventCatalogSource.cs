@@ -420,7 +420,8 @@ public sealed class UmbracoEventCatalogSource : ICatalogSource<EventSummary>, IC
             Artist: EventContentRules.BuildArtist(
                 node.Value<string>("eventArtistName"),
                 node.Value<string>("eventArtistHeadline"),
-                node.Value<int>("eventArtistFollowers")),
+                node.Value<int>("eventArtistFollowers"),
+                node.Value<string>("eventArtistRole")),
             Highlights: EventContentRules.CleanTextList(ReadTextList(node, "eventHighlights")),
             Sessions: Report(EventContentRules.BuildSessions(slug, ReadSessionDrafts(node))));
     }

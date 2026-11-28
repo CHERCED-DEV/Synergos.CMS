@@ -10,7 +10,7 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Synergos.CMS.Web.Controllers.ErrorPageViewModel>
 @{
     Layout = null;
-    var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var culture = Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture);
     var hasBlocks = Model.BodyBlocks is { Count: > 0 };
 }
 <!DOCTYPE html>
