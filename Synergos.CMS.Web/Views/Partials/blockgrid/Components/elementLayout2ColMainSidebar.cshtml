@@ -1,7 +1,7 @@
 ﻿@*
     elementLayout2ColMainSidebar renderer (Ola 42.5 + semantic HTML
     en Ola 42.7). 2 areas main (8) + sidebar (4). Sidebar emite
-    <aside> para landmark semántico; main emite <main>.
+    <aside> para landmark semántico; main emite un <div>: la página ya tiene su único <main> en _Layout (D-016-Z8).
     Backoffice preview: App_Plugins/LayoutComposer/views/block-layout-main-sidebar.html
 *@
 @model Umbraco.Cms.Core.Models.Blocks.BlockGridItem
@@ -24,9 +24,9 @@
         var areaClasses = $"syn-layout__area syn-layout__area--{area.Alias}";
         if (area.Alias == "main")
         {
-            <main class="@areaClasses">
+            <div class="@areaClasses">
                 @await Html.GetBlockGridItemsHtmlAsync(area)
-            </main>
+            </div>
         }
         else if (area.Alias == "sidebar")
         {
