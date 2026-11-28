@@ -298,6 +298,12 @@ hr {
   outline-offset: var(--syn-focus-ring-offset);
 }
 
+/* D-016-Z8: el destino del enlace para saltar recibe el foco (tabindex="-1") para que el Tab siguiente siga desde ahí.
+   No es un control: sin anillo alrededor de toda la página. */
+#main-content:focus {
+  outline: none;
+}
+
 /* ── CDN-offline fallback (Cap-310) ──────────────────────────────
    Default visual para el placeholder que DefaultSynHostEmitter
    inserta dentro de <synergos-*> cuando el bundle registry no

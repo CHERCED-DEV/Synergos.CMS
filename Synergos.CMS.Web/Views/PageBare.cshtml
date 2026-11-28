@@ -15,7 +15,7 @@
 @using Umbraco.Cms.Core.Models.Blocks
 @{
     Layout = null;
-    var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var culture = Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture);
     var currentContent = UmbracoContext?.PublishedRequest?.PublishedContent;
     var sections = currentContent?.Value<BlockGridModel>("sections");
     var renderCtx = PageRenderContextResolver.Resolve();

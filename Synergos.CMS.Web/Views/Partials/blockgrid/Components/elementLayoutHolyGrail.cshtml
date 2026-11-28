@@ -1,7 +1,8 @@
 ﻿@*
     elementLayoutHolyGrail renderer (Ola 42.7 + semantic HTML).
     3 areas nav + main + aside (2+8+2). Cada area emite el tag
-    HTML5 semántico apropiado: nav → <nav>, main → <main>,
+    HTML5 semántico apropiado: nav → <nav>, main → <div> (la página ya tiene
+    su único <main> en _Layout, D-016-Z8),
     aside → <aside>. Wrapper externo <section>.
     Backoffice preview: App_Plugins/LayoutComposer/views/block-layout-holy-grail.html
 *@
@@ -31,9 +32,9 @@
         }
         else if (area.Alias == "main")
         {
-            <main class="@areaClasses">
+            <div class="@areaClasses">
                 @await Html.GetBlockGridItemsHtmlAsync(area)
-            </main>
+            </div>
         }
         else if (area.Alias == "aside")
         {

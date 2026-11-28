@@ -245,6 +245,8 @@ html:has(.syn-launcher) { overflow-x: clip; }
   overflow: hidden;
   min-height: 100vh;
   display: flex;
+  /* D-016-Z8: en columna, el main centrado y su pie debajo; antes la raíz no tenía pie. */
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   background:
@@ -431,6 +433,25 @@ html:has(.syn-launcher) { overflow-x: clip; }
 
 @media (min-width: 768px) {
   .syn-launcher__main { padding: var(--syn-section-gap-lg) var(--syn-gutter-lg); }
+}
+
+/* El main se lleva el espacio libre y el pie queda al fondo. */
+.syn-launcher > .syn-launcher__main {
+  margin-block: auto;
+}
+
+.syn-launcher__footer {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: var(--syn-space-lg) var(--syn-gutter);
+  text-align: center;
+}
+
+.syn-launcher__copyright {
+  margin: 0;
+  color: var(--syn-color-text-secondary);
+  font-size: var(--syn-font-size-sm);
 }
 
 .syn-launcher__hero {

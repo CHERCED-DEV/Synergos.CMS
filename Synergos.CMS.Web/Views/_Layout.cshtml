@@ -24,7 +24,7 @@
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @inject Umbraco.Cms.Core.Models.PublishedContent.IPublishedValueFallback ValueFallback
 @{
-    var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var culture = Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture);
     var currentPage = UmbracoContext?.PublishedRequest?.PublishedContent;
     // El siteRoot real puede estar bajo el platformRoot (entry point), así que
     // .Root() devolvería el platformRoot. Resolvemos el ancestro siteRoot.
@@ -241,7 +241,7 @@
         }
     }
     <div class="syn-site-body@(showAside ? " syn-site-body--with-aside" : "")">
-        <main id="main-content" class="syn-site-main syn-site-main--@renderCtx.ContainerType syn-site-main--spacing-@renderCtx.SpacingScale">
+        <main id="main-content" tabindex="-1" class="syn-site-main syn-site-main--@renderCtx.ContainerType syn-site-main--spacing-@renderCtx.SpacingScale">
             @if (renderCtx.ShowBreadcrumbs && currentPage != null)
             {
                 @await Html.PartialAsync("_Breadcrumbs", currentPage)
