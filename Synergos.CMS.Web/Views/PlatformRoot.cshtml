@@ -25,7 +25,7 @@
         : Umbraco.GetDictionaryValueOrDefault("Platform.WelcomeFallback",
             "Un solo motor, un solo schema — múltiples productos sobre el mismo core.");
 
-    var culture = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    var culture = Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture);
     // La raíz no pasa por _SeoHead: sin esto no tenía descripción, og:title, imagen para compartir ni canonical (D-016-X5).
     var canonicalRaiz = $"{Context.Request.Scheme}://{Context.Request.Host}/";
     var imagenRaiz = Synergos.CMS.Web.Services.ImagenParaCompartir.DeLaPagina(Model);
@@ -63,7 +63,9 @@
     @await Html.PartialAsync("_SynHostRuntime")
 </head>
 <body class="syn-launcher">
-    <div class="syn-launcher__main">
+    @* D-016-Z8: la raíz tiene sus landmarks como cualquier página: el enlace para saltar, un main enfocable y su pie. *@
+    <a class="syn-skip-link" href="#main-content">@Umbraco.GetDictionaryValueOrDefault("common.aria.skiptocontent", "Ir al contenido principal")</a>
+    <main id="main-content" tabindex="-1" class="syn-launcher__main">
         <header class="syn-launcher__hero">
             <img class="syn-launcher__mark" src="~/img/synergoslabs-isotipo.png" alt="" width="104" height="104" />
             <span class="syn-launcher__eyebrow">Plataforma SynergosLabs</span>
@@ -75,7 +77,10 @@
         {
             @await Html.GetBlockGridHtmlAsync(Model.IntroBody!)
         }
-    </div>
+    </main>
+    <footer class="syn-launcher__footer">
+        <p class="syn-launcher__copyright">&copy; @DateTime.UtcNow.Year @Model.Name. @Umbraco.GetDictionaryValueOrDefault("Footer.AllRightsReserved", "Todos los derechos reservados.")</p>
+    </footer>
     <script src="~/js/platform-root.js" asp-append-version="true" defer></script>
     @* ADR 0136: sin bridge, los elementos de esta plantilla no tenían diccionario (t() caía
        siempre a su respaldo). Al final, como en _Layout. *@

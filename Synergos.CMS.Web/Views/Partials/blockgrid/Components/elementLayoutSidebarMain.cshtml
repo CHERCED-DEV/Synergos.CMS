@@ -1,7 +1,7 @@
 ﻿@*
     elementLayoutSidebarMain renderer (Ola 42.7 + semantic HTML).
     2 areas sidebar (4) + main (8). Inverso del MainSidebar.
-    Sidebar emite <aside>; main emite <main>.
+    Sidebar emite <aside>; main emite un <div>: la página ya tiene su único <main> en _Layout (D-016-Z8).
     Backoffice preview: App_Plugins/LayoutComposer/views/block-layout-sidebar-main.html
 *@
 @model Umbraco.Cms.Core.Models.Blocks.BlockGridItem
@@ -24,9 +24,9 @@
         var areaClasses = $"syn-layout__area syn-layout__area--{area.Alias}";
         if (area.Alias == "main")
         {
-            <main class="@areaClasses">
+            <div class="@areaClasses">
                 @await Html.GetBlockGridItemsHtmlAsync(area)
-            </main>
+            </div>
         }
         else if (area.Alias == "sidebar")
         {
