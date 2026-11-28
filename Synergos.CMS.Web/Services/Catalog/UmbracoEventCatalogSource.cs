@@ -4,6 +4,7 @@ using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Interfaces;
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Web;
 
 namespace Synergos.CMS.Web.Services.Catalog;
@@ -130,7 +131,7 @@ public sealed class UmbracoEventCatalogSource : ICatalogSource<EventSummary>, IC
             return Array.Empty<IPublishedContent>();
         }
 
-        var brandKey = ResolveBrandKey();
+        var brandKey = MarcaDelSitio(_settings.CurrentValue);
         if (string.IsNullOrWhiteSpace(brandKey))
         {
             // SIN scope NO se sirve nada. Fallar cerrado y ruidoso es lo correcto para un
@@ -142,10 +143,7 @@ public sealed class UmbracoEventCatalogSource : ICatalogSource<EventSummary>, IC
             return Array.Empty<IPublishedContent>();
         }
 
-        var siteRoot = umbracoContext.Content.GetAtRoot()
-            .SelectMany(r => r.DescendantsOrSelf<IPublishedContent>())
-            .FirstOrDefault(c => string.Equals(c.ContentType.Alias, SiteRootAlias, StringComparison.Ordinal)
-                && string.Equals(c.Value<string>("brandKey"), brandKey, StringComparison.OrdinalIgnoreCase));
+        var siteRoot = BuscarSitio(umbracoContext.Content, brandKey);
 
         if (siteRoot is null)
         {
@@ -153,8 +151,28 @@ public sealed class UmbracoEventCatalogSource : ICatalogSource<EventSummary>, IC
             return Array.Empty<IPublishedContent>();
         }
 
-        return siteRoot.DescendantsOfType(EventPageAlias).ToList();
+        return EventosDe(siteRoot).ToList();
     }
+
+    /// <summary>El <c>brandKey</c> del <c>siteRoot</c> de la agenda, o nulo si el despliegue no lo dice.</summary>
+    internal static string? MarcaDelSitio(CatalogSettings ajustes)
+        => ajustes.Scopes.TryGetValue(Vertical, out var b) && !string.IsNullOrWhiteSpace(b)
+            ? b.Trim()
+            : null;
+
+    /// <summary>
+    /// El <c>siteRoot</c> de la agenda, recorriendo la caché publicada desde sus raíces, como lo ve este catálogo. Lo
+    /// comparten el catálogo y <see cref="AgendaEnElContenido"/> (D-VERT-2.2): un mismo camino para preguntar y servir.
+    /// </summary>
+    internal static IPublishedContent? BuscarSitio(IPublishedContentCache cache, string marca)
+        => cache.GetAtRoot()
+            .SelectMany(r => r.DescendantsOrSelf<IPublishedContent>())
+            .FirstOrDefault(c => string.Equals(c.ContentType.Alias, SiteRootAlias, StringComparison.Ordinal)
+                && string.Equals(c.Value<string>("brandKey"), marca, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Los eventos del sitio, por el mismo recorrido (ver <see cref="BuscarSitio"/>).</summary>
+    internal static IEnumerable<IPublishedContent> EventosDe(IPublishedContent sitio)
+        => sitio.DescendantsOfType(EventPageAlias);
 
     /// <summary>
     /// Una línea al final con cuántos nodos se omitieron, no una advertencia por nodo.
@@ -175,10 +193,6 @@ public sealed class UmbracoEventCatalogSource : ICatalogSource<EventSummary>, IC
         }
     }
 
-    private string? ResolveBrandKey()
-        => _settings.CurrentValue.Scopes.TryGetValue(Vertical, out var b) && !string.IsNullOrWhiteSpace(b)
-            ? b.Trim()
-            : null;
 
     /// <summary>
     /// <c>eventPage</c> → <see cref="EventSummary"/>. Devuelve null para lo que no es una

@@ -444,6 +444,9 @@ public sealed partial class SeamComposer
             sp.GetRequiredService<ILogger<PublicadorDeOfertasDeGobierno>>(),
             hayOrquestadorDeGobierno));
         services.AddSingleton<IPortalDeTramitesEnElContenido, PortalDeTramitesEnElContenido>();
+        // La misma pregunta para la agenda (D-VERT-2.2): en un import, la oferta de un eventPage no se toca si el catálogo
+        // todavía no lo ve en su sitio.
+        services.AddSingleton<IAgendaEnElContenido, AgendaEnElContenido>();
 
         // Se dispara al publicar y al retirar un tramitePage, NUNCA al arrancar (ADR 0013).
         builder.AddNotificationAsyncHandler<ContentPublishedNotification, OfertaDeTramiteAlPublicar>();
