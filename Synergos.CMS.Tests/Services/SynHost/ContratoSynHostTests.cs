@@ -913,6 +913,7 @@ public sealed class ContratoSynHostTests
         => FuentesDeMuestra(ConNegocioBase(new ServiceCollection()))
             .AddSingleton<IPuertaDeLosFlujos>(new PuertaSinDestino())
             .AddSingleton(Substitute.For<Umbraco.Cms.Core.Web.IUmbracoContextAccessor>())
+            .AddSingleton<Synergos.CMS.Web.Services.Reservas.IFichasReservablesDelSitio>(new SitioSinFichas())
             .Configure<Synergos.CMS.Application.Configuration.PuertaSettings>(_ => { })
             // El formulario de la muestra (`reserva-cita`) toma su servicio de la dirección (D-016-C24), como en el despliegue.
             .Configure<Synergos.CMS.Application.Configuration.FormsSettings>(f => f.CamposDesdeLaDireccion["reserva-cita"] = ["servicio"])
@@ -1017,6 +1018,13 @@ public sealed class ContratoSynHostTests
     private sealed class PuertaSinDestino : IPuertaDeLosFlujos
     {
         public bool Abre(string flujo) => false;
+    }
+
+    /// <summary>Sin petición no hay sitio que recorrer: la reserva fuera de una ficha no encuentra servicios (011, D-011-R1).</summary>
+    private sealed class SitioSinFichas : Synergos.CMS.Web.Services.Reservas.IFichasReservablesDelSitio
+    {
+        public IReadOnlyList<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent> De(
+            Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent pagina) => [];
     }
 
     /// <summary>
