@@ -1026,3 +1026,115 @@ synergos-gov:is(:not(:defined), :empty, :has(> [data-syn-ssr-fallback]:only-chil
   background: var(--syn-color-action-primary);
   color: var(--syn-color-action-primary-text);
 }
+
+/* ── La reserva de un servicio (elementSynReserva, 011 D-011-R1) ──
+   La pantalla con la que <synergos-reserva> abre para quien no inició sesión (RespaldoDeReserva.cs), con
+   las medidas de reserva.scss: el título, el marco del formulario, los selectores y el acceso. Sin la regla
+   :defined, como ehr: la app vacía el anfitrión al montar y pinta en el mismo sitio. */
+synergos-reserva:not(:defined) {
+  display: block;
+  max-inline-size: 40rem;
+}
+
+.syn-ssr-reserva {
+  --syn-ssr-reserva-campo-min: 12rem;
+  /* El interlineado de la página, como la app (igual que .syn-ssr-pasos). */
+  line-height: inherit;
+}
+
+.syn-ssr-reserva__head {
+  margin-block-end: var(--syn-space-4);
+}
+
+.syn-ssr-reserva__titulo {
+  margin: 0;
+  font-size: var(--syn-font-size-2xl);
+  line-height: var(--syn-line-height-tight);
+}
+
+.syn-ssr-reserva__lead {
+  margin: var(--syn-space-1) 0 0;
+  color: var(--syn-color-text-secondary);
+}
+
+.syn-ssr-reserva__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-4);
+  padding: var(--syn-space-6);
+  border: 1px solid var(--syn-color-border-default);
+  border-radius: var(--syn-radius-lg);
+  background: var(--syn-color-surface-primary);
+}
+
+.syn-ssr-reserva__servicio {
+  margin: 0;
+  font-size: var(--syn-font-size-lg);
+  font-weight: var(--syn-font-weight-semibold);
+}
+
+.syn-ssr-reserva__meta,
+.syn-ssr-reserva__nota {
+  margin: 0;
+  color: var(--syn-color-text-muted);
+}
+
+.syn-ssr-reserva__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--syn-ssr-reserva-campo-min), 1fr));
+  gap: var(--syn-space-4);
+}
+
+.syn-ssr-reserva__campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2);
+  font-weight: var(--syn-font-weight-medium);
+}
+
+.syn-ssr-reserva__select {
+  min-block-size: var(--syn-space-10);
+  padding: var(--syn-space-2);
+  border: 1px solid var(--syn-color-border-default);
+  border-radius: var(--syn-radius-sm);
+  background: var(--syn-color-surface-primary);
+  color: var(--syn-color-text-primary);
+  font: inherit;
+}
+
+/* El servicio en «Reservar»: copia del átomo syn-select (rótulo sm/500, campo con relleno space-4 y radio md: su alto mínimo de 44 px nunca gana al relleno). */
+.syn-ssr-reserva__elige {
+  display: grid;
+  gap: var(--syn-space-1);
+}
+
+.syn-ssr-reserva__elige-rotulo {
+  font-size: var(--syn-font-size-sm);
+  font-weight: var(--syn-font-weight-medium);
+  color: var(--syn-color-text-primary);
+}
+
+.syn-ssr-reserva__elige-campo {
+  inline-size: 100%;
+  padding: var(--syn-space-4);
+  border: 1px solid var(--syn-color-border-default);
+  border-radius: var(--syn-radius-md);
+  background: var(--syn-color-surface-primary);
+  color: var(--syn-color-text-primary);
+  font-size: var(--syn-font-size-base);
+  line-height: var(--syn-line-height-normal);
+}
+
+.syn-ssr-reserva__cta {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-block-size: var(--syn-space-10);
+  padding: var(--syn-space-2) var(--syn-space-6);
+  border: 1px solid var(--syn-color-action-primary);
+  border-radius: var(--syn-radius-full);
+  background: var(--syn-color-action-primary);
+  color: var(--syn-color-action-primary-text);
+  font-weight: var(--syn-font-weight-semibold);
+  text-decoration: none;
+}

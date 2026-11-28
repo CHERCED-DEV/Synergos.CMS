@@ -13,12 +13,18 @@ namespace Synergos.CMS.Interfaces.SynHost;
 /// el precio de lista de la ficha (principio VI).</para>
 ///
 /// <para><b>Sus textos</b> son la sección <c>Booking.Slot</c> del diccionario (ADR 0136).</para>
+///
+/// <para><b>Uno o varios servicios</b> (D-011-R1): <c>Servicios</c> es lo que el bloque ofrece y <c>Servicio</c>, el de
+/// entrada. En una ficha —la que eligió el editor, o la que contiene el bloque— los dos son esa ficha; en una página que no es
+/// una ficha («Reservar»), <c>Servicios</c> trae los reservables del sitio, <c>Servicio</c> va vacío y quien reserva elige
+/// primero el servicio.</para>
 /// </remarks>
 [ElementoSynHost("reserva", TipoDeColocable.Funcionalidad, Diccionario = ["Booking.Slot"])]
 public sealed record ReservaProps(
     [property: CampoSynHost(OrigenDelCampo.Contenido)] string? Heading,
     [property: CampoSynHost(OrigenDelCampo.Contenido)] string? Subheading,
     [property: CampoSynHost(OrigenDelCampo.Contenido)] ServicioReservable? Servicio,
+    [property: CampoSynHost(OrigenDelCampo.Contenido)] IReadOnlyList<ServicioReservable>? Servicios,
     [property: CampoSynHost(OrigenDelCampo.Contenido)] string? EnlaceAlternativo,
     [property: CampoSynHost(OrigenDelCampo.Negocio)] string Camino,
     [property: CampoSynHost(OrigenDelCampo.Negocio)] string Zona);

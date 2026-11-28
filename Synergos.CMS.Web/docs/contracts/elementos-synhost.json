@@ -3194,6 +3194,7 @@
         "Booking.Slot.Pending",
         "Booking.Slot.Quoting",
         "Booking.Slot.Reserve",
+        "Booking.Slot.Service",
         "Booking.Slot.SignIn",
         "Booking.Slot.States.Compensated",
         "Booking.Slot.States.Compensating",
@@ -3221,6 +3222,12 @@
         {
           "nombre": "servicio",
           "tipo": "ServicioReservable",
+          "opcional": true,
+          "origen": "contenido"
+        },
+        {
+          "nombre": "servicios",
+          "tipo": "ServicioReservable[]",
           "opcional": true,
           "origen": "contenido"
         },
@@ -3259,6 +3266,20 @@
           "abre": "08:00",
           "cierra": "18:00"
         },
+        "servicios": [
+          {
+            "id": "51e3c7f8-96f8-4458-a650-5adec6126174",
+            "nombre": "Masaje terapéutico · 60 min",
+            "duracionMinutos": 60,
+            "dias": [
+              "Monday",
+              "Wednesday",
+              "Friday"
+            ],
+            "abre": "08:00",
+            "cierra": "18:00"
+          }
+        ],
         "enlaceAlternativo": "/booking/reservar/",
         "camino": "no-disponible",
         "zona": "America/Bogota"
