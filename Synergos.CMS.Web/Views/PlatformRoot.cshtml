@@ -58,6 +58,8 @@
     <link rel="stylesheet" href="~/css/syn-utilities.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/syn-primitives.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/syn-pages.css" asp-append-version="true" />
+    @* D-016-Z6: la raíz dice quién es, con lo que pinta: el nombre, su dirección y el isotipo de la cabecera. *@
+    <script type="application/ld+json">@Html.Raw(Synergos.CMS.Web.Services.DatosEstructurados.DeLaRaiz(Model.Name, canonicalRaiz, $"{canonicalRaiz}img/synergoslabs-isotipo.png"))</script>
     @await Html.PartialAsync("_SynHostRuntime")
 </head>
 <body class="syn-launcher">
