@@ -61,6 +61,9 @@ public sealed class StubEventTicketingService : IEventTicketingService
     private readonly EventTicketLedger _ledger;
     private readonly Func<DateTimeOffset> _now;
 
+    /// <summary>Lo que queda de cada localidad: lo que ofrece el catálogo menos lo vendido en el libro.</summary>
+    private readonly LoVendidoDelLibro _vendido;
+
     /// <summary>De dónde sale la comisión de servicio; sin él no se cobra comisión.</summary>
     private readonly INegocioDelSitio<NegocioDeEventos>? _negocio;
 
@@ -126,7 +129,8 @@ public sealed class StubEventTicketingService : IEventTicketingService
         ITransactionalNotifier? notifier = null,
         ITicketSigner? signer = null,
         EventTicketLedger? ledger = null,
-        INegocioDelSitio<NegocioDeEventos>? negocio = null)
+        INegocioDelSitio<NegocioDeEventos>? negocio = null,
+        LoVendidoDelLibro? vendido = null)
     {
         _negocio = negocio;
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -141,6 +145,9 @@ public sealed class StubEventTicketingService : IEventTicketingService
         // organizador tienen que mirar el mismo, o la puerta lee un almacén que nadie escribió.
         // Sin él se arma uno propio, que es lo correcto en un test que solo compra.
         _ledger = ledger ?? new EventTicketLedger(store, signer, audit, _now);
+        // Lo vendido sale del MISMO libro que escribe esta compra (D-VERT-2.2b): sin él, un test que compra cuenta
+        // lo suyo con el apartado de siempre.
+        _vendido = vendido ?? new LoVendidoDelLibro(_ledger, StubReservationService.DefaultHoldWindow, _now);
     }
 
     public async Task<EventCheckoutResult> CheckoutAsync(
@@ -163,8 +170,30 @@ public sealed class StubEventTicketingService : IEventTicketingService
             throw new ArgumentException("Se requiere al menos un asistente.", nameof(attendees));
         }
 
+        // Contar lo vendido y anotar la orden van bajo el cerrojo del evento (D-VERT-2.2b): sin él, dos compras a la
+        // vez por la última entrada contaban las dos «queda una» y las dos se anotaban.
+        var cerrojo = LoVendidoDelLibro.CerrojoDe(eventId);
+        await cerrojo.WaitAsync(cancellationToken);
+        try
+        {
+            return await CheckoutContadoAsync(eventId, items, attendees, buyer, cancellationToken);
+        }
+        finally
+        {
+            cerrojo.Release();
+        }
+    }
+
+    private async Task<EventCheckoutResult> CheckoutContadoAsync(
+        string eventId,
+        IReadOnlyList<EventCheckoutItem> items,
+        IReadOnlyList<EventAttendeeInfo> attendees,
+        EventBuyerInfo? buyer,
+        CancellationToken cancellationToken)
+    {
         var detail = await _catalog.GetEventAsync(eventId, cancellationToken)
             ?? throw new ArgumentException($"Evento '{eventId}' no encontrado.", nameof(eventId));
+        detail = await _vendido.QuedanAsync(detail, cancellationToken);
 
         // Un evento que ya empezó no se vende, y una localidad fuera de su ventana tampoco (#195).
         // Se miraba solo que la localidad existiera y tuviera cupo: el Festival del 15 de agosto
@@ -176,6 +205,7 @@ public sealed class StubEventTicketingService : IEventTicketingService
         // 1) Resolver precio/aforo REAL por línea desde el catálogo + expandir a
         //    unidades de ticket (una por asiento en reserved, qty en general).
         var plannedUnits = new List<PlannedUnit>();
+        var pedidoPorLocalidad = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         string? currency = null;
 
         foreach (var item in items)
@@ -202,10 +232,12 @@ public sealed class StubEventTicketingService : IEventTicketingService
             {
                 throw new ArgumentException("La cantidad de cada línea debe ser mayor a cero.", nameof(items));
             }
-            if (qty > tier.Remaining)
+            // Lo que pide la orden entera de la localidad, no sólo esta línea: en reserved cada butaca es una línea.
+            var pedido = pedidoPorLocalidad[tier.Code] = pedidoPorLocalidad.GetValueOrDefault(tier.Code) + qty;
+            if (pedido > tier.Remaining)
             {
                 throw new ArgumentException(
-                    $"Aforo insuficiente para el tier '{tier.Name}' (quedan {tier.Remaining}, solicitado {qty}).", nameof(items));
+                    $"Aforo insuficiente para el tier '{tier.Name}' (quedan {tier.Remaining}, solicitado {pedido}).", nameof(items));
             }
             if (qty > tier.MaxPerOrder)
             {

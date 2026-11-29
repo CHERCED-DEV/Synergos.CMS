@@ -103,6 +103,11 @@ public sealed partial class SeamComposer
         services.AddSeccionDeNegocio<EventosFeatureSettings, NegocioDeEventos>(
             builder.Config.GetSection("Synergos:Features:Eventos"));
 
+        // Lo que queda de cada localidad (D-VERT-2.2b): lo vendido sale del MISMO libro, con el MISMO apartado que el
+        // motor de reservas. Lo leen la ficha y el freno de la compra en proceso; el catálogo y la oferta no.
+        services.AddSingleton(sp => new LoVendidoDelLibro(
+            sp.GetRequiredService<EventTicketLedger>(), StubReservationService.DefaultHoldWindow));
+
         services.AddSingleton<StubEventTicketingService>(sp =>
             new StubEventTicketingService(
                 sp.GetRequiredService<IEventCatalogProvider>(),
@@ -116,7 +121,8 @@ public sealed partial class SeamComposer
                 // T9: sin firmante no se emite QR ni se valida en la puerta (fail-closed).
                 signer: sp.GetRequiredService<ITicketSigner>(),
                 ledger: sp.GetRequiredService<EventTicketLedger>(),
-                negocio: sp.GetRequiredService<INegocioDelSitio<NegocioDeEventos>>()));
+                negocio: sp.GetRequiredService<INegocioDelSitio<NegocioDeEventos>>(),
+                vendido: sp.GetRequiredService<LoVendidoDelLibro>()));
         // Contra qué se compran las entradas (HU #35). La sección se ENLAZA: sin esto el cliente
         // recibe un EventosSettings recién construido y lo que no viaja por el HttpClient —el
         // Kind del comprador— se queda en su valor por defecto en silencio.

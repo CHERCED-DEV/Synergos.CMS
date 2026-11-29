@@ -56,6 +56,17 @@ public sealed class EventosController : ControllerBase
     /// <summary>El artefacto de las compras hechas por la puerta (ADR 0140 F3). Nulo: no hay puerta.</summary>
     private readonly ArtefactoDeEventos? _artefacto;
 
+    /// <summary>Lo que queda de cada localidad, contado en el libro (D-VERT-2.2b). Null ≡ lo que diga el catálogo.</summary>
+    private readonly LoVendidoDelLibro? _vendido;
+
+    /// <summary>
+    /// El evento como lo ve quien compra: cada localidad con lo que queda, no con lo que ofrece el catálogo. Sólo para la
+    /// ficha y las tarjetas: la oferta que se republica en el orquestador lleva lo del catálogo, porque el orquestador
+    /// cuenta sus propias ventas.
+    /// </summary>
+    private async Task<EventDetail?> ConLoQueQuedaAsync(EventDetail? evento, CancellationToken cancellationToken)
+        => evento is null || _vendido is null ? evento : await _vendido.QuedanAsync(evento, cancellationToken);
+
     public EventosController(
         IEventCatalogProvider catalog,
         IEventTicketingService ticketing,
@@ -66,8 +77,10 @@ public sealed class EventosController : ControllerBase
         ILogger<EventosController> logger,
         TimeProvider? reloj = null,
         IEventOfferPublisher? ofertas = null,
-        ArtefactoDeEventos? artefacto = null)
+        ArtefactoDeEventos? artefacto = null,
+        LoVendidoDelLibro? vendido = null)
     {
+        _vendido = vendido;
         _ofertas = ofertas;
         _artefacto = artefacto;
         _catalog = catalog;
@@ -190,7 +203,7 @@ public sealed class EventosController : ControllerBase
         var dtos = new List<EventSummaryDto>(events.Count);
         foreach (var summary in events)
         {
-            var detail = await _catalog.GetEventAsync(summary.Id, cancellationToken);
+            var detail = await ConLoQueQuedaAsync(await _catalog.GetEventAsync(summary.Id, cancellationToken), cancellationToken);
             // D-016-Y2: la tarjeta pide la foto a su ancho; la ficha (más abajo) conserva la grande.
             var tarjeta = ToSummaryDto(summary, detail?.SoldPercent ?? 0);
             var foto = ImagenesDeLasApps.Tarjeta(tarjeta.ImageUrl) ?? tarjeta.ImageUrl;
@@ -239,7 +252,7 @@ public sealed class EventosController : ControllerBase
             return BadRequest(new { error = "El id del evento es requerido." });
         }
 
-        var detail = await _catalog.GetEventAsync(id, cancellationToken);
+        var detail = await ConLoQueQuedaAsync(await _catalog.GetEventAsync(id, cancellationToken), cancellationToken);
         if (detail is null)
         {
             return NotFound(new { error = $"Evento '{id}' no encontrado." });
