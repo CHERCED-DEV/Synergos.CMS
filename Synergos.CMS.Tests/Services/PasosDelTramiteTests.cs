@@ -29,7 +29,7 @@ public sealed partial class PasosDelTramiteTests
 
         Assert.DoesNotContain("CreateDictionary()", fuente, StringComparison.Ordinal);
         Assert.Contains("CreateDictionary(cultura)", fuente, StringComparison.Ordinal);
-        Assert.Contains("CulturaDeLosPasos(portal)", fuente, StringComparison.Ordinal);
+        Assert.Contains("CulturaDelCatalogo.De(_umbracoContextAccessor, portal)", fuente, StringComparison.Ordinal);
     }
 
     [Theory]

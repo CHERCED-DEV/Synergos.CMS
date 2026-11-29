@@ -383,7 +383,7 @@ public sealed class StubEventCatalogProvider : IEventCatalogProvider
                 Mode: "general",
                 Geo: new EventGeo(4.6301, -74.0915)), // Ágora Bogotá, junto a Corferias (antes 4.6280, -74.0644: el Parque Nacional)
             Description: "Keynotes de líderes de la industria, talleres prácticos y networking. El evento de tecnología más grande del país.",
-            Organizer: "Synergos Labs",
+            Organizer: "Foro Tecnológico Cordillera",
             Tiers: new[]
             {
                 new EventTier(
@@ -431,7 +431,7 @@ public sealed class StubEventCatalogProvider : IEventCatalogProvider
                 new EventSession("tech-s1", "08:30", "Registro y acreditación", ""),
                 new EventSession("tech-s2", "09:30", "Keynote de apertura: el futuro del software en Colombia", "Valeria Cárdenas"),
                 new EventSession("tech-s3", "11:00", "Panel: escalar producto en mercados latam", "Mariana Ospina y Julián Ríos"),
-                new EventSession("tech-s4", "13:30", "Talleres prácticos simultáneos (acceso plan Pro)", "Tomás Arbeláez y equipo Synergos Labs"),
+                new EventSession("tech-s4", "13:30", "Talleres prácticos simultáneos (acceso plan Pro)", "Tomás Arbeláez y el equipo del Foro"),
                 new EventSession("tech-s5", "16:00", "Networking y cierre", ""),
             });
 

@@ -75,7 +75,7 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
 
         // Los pasos se resuelven UNA vez por llamada, no uno por trámite: son los mismos tres
         // para todo el catálogo y cada lectura del diccionario es una búsqueda.
-        var stepLabels = ResolveStepLabels(CulturaDeLosPasos(portal));
+        var stepLabels = ResolveStepLabels(CulturaDelCatalogo.De(_umbracoContextAccessor, portal));
 
         var tramites = new List<TramiteDetail>(nodes.Count);
         foreach (var node in nodes)
@@ -201,24 +201,6 @@ public sealed class UmbracoTramiteCatalogSource : ICatalogSource<TramiteDetail>
             ResolutionTitle: Translate(dictionary, "Gov.Step.Resolution.Title", "Resolución"),
             ResolutionDetail: Translate(dictionary, "Gov.Step.Resolution.Detail",
                 "Reciba la respuesta en su carpeta; si el documento es físico, allí se le indica dónde recogerlo."));
-    }
-
-    /// <summary>
-    /// En qué idioma se escriben los pasos (D-VERT-2.1): el de la página si Umbraco enrutó una; si no, el del portal de
-    /// trámites; y si el portal no tiene cultura, el de la petición.
-    /// </summary>
-    /// <remarks>
-    /// La app pide la ficha a <c>/api/gov</c>, que no es una página: la cultura de esa petición es la del servidor, y el
-    /// diccionario contestaba en inglés («Submit the application») a un portal en es-CO. Sigue al idioma de la página
-    /// que se pinta, como antes (#134), cuando hay página.
-    /// </remarks>
-    private CultureInfo CulturaDeLosPasos(IPublishedContent portal)
-    {
-        var deLaPagina = _umbracoContextAccessor.TryGetUmbracoContext(out var contexto)
-            ? contexto.PublishedRequest?.Culture
-            : null;
-        var cultura = !string.IsNullOrWhiteSpace(deLaPagina) ? deLaPagina : portal.Cultures.Keys.FirstOrDefault();
-        return string.IsNullOrWhiteSpace(cultura) ? CultureInfo.CurrentUICulture : CultureInfo.GetCultureInfo(cultura);
     }
 
     private static string Translate(ICultureDictionary dictionary, string key, string fallback)

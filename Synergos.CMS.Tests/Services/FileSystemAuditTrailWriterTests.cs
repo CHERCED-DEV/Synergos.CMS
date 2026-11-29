@@ -12,6 +12,13 @@ namespace Synergos.CMS.Tests.Services;
 /// </summary>
 public sealed class FileSystemAuditTrailWriterTests : IDisposable
 {
+    /// <summary>
+    /// El reloj de las pruebas, fijo a mediodía UTC. El escritor no lee la hora: elige el fichero del día por la fecha
+    /// del evento. Con <c>DateTime.UtcNow</c> los eventos de una prueba podían caer a los dos lados de la medianoche,
+    /// en dos ficheros, y el orden de <c>GetRecent</c> cambiaba según la hora en que corriera la suite.
+    /// </summary>
+    private static readonly DateTime Ahora = new(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+
     private readonly string _tempRoot;
     private readonly StubHostEnvironment _env;
     private readonly FileSystemAuditTrailWriter _sut;
@@ -36,7 +43,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task WriteAsync_PersistsEvent()
     {
-        var evt = new AuditEvent("id1", DateTime.UtcNow, "actor@example.com", "Actor",
+        var evt = new AuditEvent("id1", Ahora, "actor@example.com", "Actor",
             "comment.approve", "node=42 commentId=abc", "success", "");
 
         await _sut.WriteAsync(evt, CancellationToken.None);
@@ -50,7 +57,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task WriteAsync_SameId_Idempotent()
     {
-        var evt = new AuditEvent("dup-id", DateTime.UtcNow, "actor@example.com", "Actor",
+        var evt = new AuditEvent("dup-id", Ahora, "actor@example.com", "Actor",
             "comment.approve", "node=1", "success", "");
 
         await _sut.WriteAsync(evt, CancellationToken.None);
@@ -63,7 +70,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task GetRecent_OrderedDesc()
     {
-        var now = DateTime.UtcNow;
+        var now = Ahora;
         await _sut.WriteAsync(new AuditEvent("a", now.AddMinutes(-5), "x", "X", "act", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("b", now.AddMinutes(-1), "x", "X", "act", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("c", now.AddMinutes(-3), "x", "X", "act", "r", "success", ""), CancellationToken.None);
@@ -80,7 +87,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task GetRecent_ActorEmailFilter()
     {
-        var now = DateTime.UtcNow;
+        var now = Ahora;
         await _sut.WriteAsync(new AuditEvent("1", now, "alice@x", "Alice", "act", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("2", now, "bob@x", "Bob", "act", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("3", now, "alice@x", "Alice", "act", "r", "success", ""), CancellationToken.None);
@@ -94,7 +101,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task GetRecent_ActionFilter_ContainsMatch()
     {
-        var now = DateTime.UtcNow;
+        var now = Ahora;
         await _sut.WriteAsync(new AuditEvent("1", now, "x", "X", "comment.approve", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("2", now, "x", "X", "form.delete", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("3", now, "x", "X", "comment.reject", "r", "success", ""), CancellationToken.None);
@@ -116,7 +123,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task GetByDateRange_FiltersToWindow()
     {
-        var now = DateTime.UtcNow;
+        var now = Ahora;
         await _sut.WriteAsync(new AuditEvent("a", now.AddHours(-1), "x", "X", "act", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("b", now, "x", "X", "act", "r", "success", ""), CancellationToken.None);
 
@@ -132,7 +139,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task GetById_ExistingEvent_ReturnsIt()
     {
-        var evt = new AuditEvent("unique-target-id-12345", DateTime.UtcNow, "x", "X",
+        var evt = new AuditEvent("unique-target-id-12345", Ahora, "x", "X",
             "comment.approve", "node=42", "success", "detail-marker");
         await _sut.WriteAsync(evt, CancellationToken.None);
 
@@ -163,8 +170,8 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task GetById_FindsAcrossMultipleFiles()
     {
-        var dayOne = DateTime.UtcNow.AddDays(-2);
-        var dayTwo = DateTime.UtcNow;
+        var dayOne = Ahora.AddDays(-2);
+        var dayTwo = Ahora;
         await _sut.WriteAsync(new AuditEvent("old-id", dayOne, "x", "X", "act", "r", "success", ""), CancellationToken.None);
         await _sut.WriteAsync(new AuditEvent("new-id", dayTwo, "x", "X", "act", "r", "success", ""), CancellationToken.None);
 
@@ -178,7 +185,7 @@ public sealed class FileSystemAuditTrailWriterTests : IDisposable
     [Fact]
     public async Task GetById_ReturnsExactJsonShape()
     {
-        var evt = new AuditEvent("shape-test", DateTime.UtcNow, "actor@x", "Actor X",
+        var evt = new AuditEvent("shape-test", Ahora, "actor@x", "Actor X",
             "form.delete", "formKey=contact storageId=abc", "success", "extra-detail");
         await _sut.WriteAsync(evt, CancellationToken.None);
 
