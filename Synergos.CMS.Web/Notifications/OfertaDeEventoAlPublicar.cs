@@ -34,17 +34,20 @@ public sealed class OfertaDeEventoAlPublicar : INotificationAsyncHandler<Content
     private readonly IEventCatalogProvider _catalogo;
     private readonly IEventOfferPublisher _ofertas;
     private readonly IOptionsMonitor<CatalogSettings> _fuentes;
+    private readonly IAgendaEnElContenido _agenda;
     private readonly ILogger<OfertaDeEventoAlPublicar> _log;
 
     public OfertaDeEventoAlPublicar(
         IEventCatalogProvider catalogo,
         IEventOfferPublisher ofertas,
         IOptionsMonitor<CatalogSettings> fuentes,
+        IAgendaEnElContenido agenda,
         ILogger<OfertaDeEventoAlPublicar> log)
     {
         _catalogo = catalogo;
         _ofertas = ofertas;
         _fuentes = fuentes;
+        _agenda = agenda;
         _log = log;
     }
 
@@ -62,6 +65,16 @@ public sealed class OfertaDeEventoAlPublicar : INotificationAsyncHandler<Content
             // El slug no varía por cultura (Variations=Nothing): es la identidad del evento.
             var slug = contenido.GetValue<string>(PropiedadDelSlug)?.Trim();
             if (string.IsNullOrEmpty(slug)) continue;
+
+            // Antes de pedirle el evento al catálogo, si ya lo ve en su sitio (D-VERT-2.2): en un import puede publicarse
+            // antes de que la caché alcance el siteRoot, y pedírselo ahí dejaba un error en el log y RETIRABA su oferta.
+            if (!_agenda.Ve(contenido.Key))
+            {
+                _log.LogWarning(
+                    "Se publicó el evento {Slug} y el catálogo no lo ve en su sitio (todavía no está en la caché, como en un "
+                    + "import, o es de otro sitio): no se toca su oferta. Si es del sitio, se repara republicándolo.", slug);
+                continue;
+            }
 
             try
             {

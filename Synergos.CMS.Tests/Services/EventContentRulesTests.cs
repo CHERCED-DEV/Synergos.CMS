@@ -529,6 +529,18 @@ public sealed class EventContentRulesTests
         Assert.Equal(string.Empty, artist.Headline);
     }
 
+    [Theory]
+    [InlineData(" Ponente ", "Ponente")]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    public void El_papel_del_artista_es_el_que_escribe_el_editor_y_vacio_no_se_manda(string? papel, string? esperado)
+    {
+        // D-VERT-2.2: la ponente principal de la cumbre salía como «Artista» con el catálogo en el contenido.
+        var artist = EventContentRules.BuildArtist("Valeria Cárdenas", "Keynote principal", 0, papel);
+
+        Assert.Equal(esperado, artist!.Role);
+    }
+
     // ── Copy derivado de la tarjeta (movido desde EventosController, auditoría Medio #4) ──
 
     [Fact]

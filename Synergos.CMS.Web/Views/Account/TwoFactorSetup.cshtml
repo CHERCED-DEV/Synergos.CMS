@@ -18,7 +18,7 @@
     var title = Umbraco.GetDictionaryValueOrDefault("Account.TwoFactor.Title", "Configurar verificación en 2 pasos");
 }
 <!DOCTYPE html>
-<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName" data-theme="dark">
+<html lang="@Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture)" data-theme="dark">
 <head>
     @await Html.PartialAsync("_AccountHead")
     <title>@title</title>

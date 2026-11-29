@@ -20,7 +20,7 @@
             : $"/admin/moderation/comments?page={p}&pageSize={pageData.PageSize}";
 }
 <!DOCTYPE html>
-<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+<html lang="@Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture)">
 <head>
     @await Html.PartialAsync("_AdminHead")
     <title>Moderación de comentarios · Synergos</title>

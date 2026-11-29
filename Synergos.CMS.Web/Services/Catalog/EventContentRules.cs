@@ -430,9 +430,10 @@ public static class EventContentRules
     /// </summary>
     /// <remarks>
     /// El nombre es lo único imprescindible: un perfil sin nombre no es un perfil. Un número de
-    /// seguidores negativo se sirve como 0, que la ficha ya sabe ocultar.
+    /// seguidores negativo se sirve como 0, que la ficha ya sabe ocultar. El papel («Ponente») es el que el editor
+    /// escribe; vacío no se manda y la ficha dice «Artista» (D-VERT-2.2: una ponente salía como artista).
     /// </remarks>
-    public static EventArtist? BuildArtist(string? name, string? headline, int followers)
+    public static EventArtist? BuildArtist(string? name, string? headline, int followers, string? role = null)
     {
         var trimmed = name?.Trim();
         if (string.IsNullOrEmpty(trimmed))
@@ -440,7 +441,9 @@ public static class EventContentRules
             return null;
         }
 
-        return new EventArtist(trimmed, headline?.Trim() ?? string.Empty, followers > 0 ? followers : 0);
+        var papel = role?.Trim();
+        return new EventArtist(
+            trimmed, headline?.Trim() ?? string.Empty, followers > 0 ? followers : 0, string.IsNullOrEmpty(papel) ? null : papel);
     }
 
     /// <summary>

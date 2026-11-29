@@ -30,6 +30,27 @@ public sealed class IdiomaYLandmarksTests
     }
 
     [Fact]
+    public void Las_vistas_con_la_cultura_del_sitio_tambien_declaran_su_region()
+    {
+        // Account, Admin y Error se pintan en la cultura de su sitio ([CulturaDelSitio]), así que su lang es la del
+        // sitio con su región, como las públicas (corrección de D-016-Z7).
+        var vistas = Path.Combine(RepoRoot(), "Synergos.CMS.Web", "Views");
+        var ficheros = Directory.GetFiles(Path.Combine(vistas, "Account"), "*.cshtml")
+            .Concat(Directory.GetFiles(Path.Combine(vistas, "Admin"), "*.cshtml"))
+            .Append(Path.Combine(vistas, "Error.cshtml"))
+            .Where(f => File.ReadAllText(f).Contains("<html lang=", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(ficheros.Count >= 22, $"Se esperaban al menos 22 vistas con <html>; hay {ficheros.Count}.");
+        Assert.All(ficheros, f =>
+        {
+            var texto = File.ReadAllText(f);
+            Assert.Contains("IdiomaDelDocumento.De(", texto, StringComparison.Ordinal);
+            Assert.DoesNotContain("TwoLetterISOLanguageName", texto, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
     public void El_main_de_la_pagina_recibe_el_foco_del_enlace_para_saltar()
     {
         Assert.Contains("<main id=\"main-content\" tabindex=\"-1\"", Vista("_Layout.cshtml"), StringComparison.Ordinal);

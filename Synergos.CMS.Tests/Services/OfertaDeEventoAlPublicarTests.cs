@@ -5,6 +5,7 @@ using NSubstitute.ExceptionExtensions;
 using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Interfaces;
 using Synergos.CMS.Web.Notifications;
+using Synergos.CMS.Web.Services.Catalog;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
@@ -19,6 +20,9 @@ public sealed class OfertaDeEventoAlPublicarTests
 {
     private readonly IEventCatalogProvider _catalogo = Substitute.For<IEventCatalogProvider>();
     private readonly IEventOfferPublisher _ofertas = Substitute.For<IEventOfferPublisher>();
+    private readonly IAgendaEnElContenido _agenda = Substitute.For<IAgendaEnElContenido>();
+
+    public OfertaDeEventoAlPublicarTests() => _agenda.Ve(Arg.Any<Guid>()).Returns(true);
 
     private OfertaDeEventoAlPublicar Montar(string fuente)
     {
@@ -27,7 +31,7 @@ public sealed class OfertaDeEventoAlPublicarTests
         {
             Sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Events"] = fuente },
         });
-        return new OfertaDeEventoAlPublicar(_catalogo, _ofertas, fuentes, NullLogger<OfertaDeEventoAlPublicar>.Instance);
+        return new OfertaDeEventoAlPublicar(_catalogo, _ofertas, fuentes, _agenda, NullLogger<OfertaDeEventoAlPublicar>.Instance);
     }
 
     private static IContent Nodo(string alias, string? slug)
@@ -52,6 +56,20 @@ public sealed class OfertaDeEventoAlPublicarTests
 
         await _ofertas.Received(1).PublishAsync(evento, Arg.Any<CancellationToken>());
         await _catalogo.DidNotReceive().GetEventAsync("otra", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Si_el_catalogo_aun_no_ve_el_evento_en_su_sitio_no_le_pregunta_ni_toca_su_oferta()
+    {
+        // D-VERT-2.2: en un import el eventPage se publica antes de que la caché alcance su siteRoot. Preguntarle al
+        // catálogo ahí dejaba un error en el log y RETIRABA la oferta.
+        _agenda.Ve(Arg.Any<Guid>()).Returns(false);
+
+        await Montar("cms").HandleAsync(Publicados(Nodo("eventPage", "concierto")), default);
+
+        await _catalogo.DidNotReceiveWithAnyArgs().GetEventAsync(default!, default);
+        await _ofertas.DidNotReceiveWithAnyArgs().PublishAsync(default!, default);
+        await _ofertas.DidNotReceiveWithAnyArgs().RetireAsync(default!, default);
     }
 
     [Fact]

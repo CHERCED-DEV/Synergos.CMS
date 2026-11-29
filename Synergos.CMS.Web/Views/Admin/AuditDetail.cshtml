@@ -11,7 +11,7 @@
     var rawJson = System.Text.Json.JsonSerializer.Serialize(evt, jsonOpts);
 }
 <!DOCTYPE html>
-<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+<html lang="@Synergos.CMS.Web.Services.IdiomaDelDocumento.De(System.Globalization.CultureInfo.CurrentUICulture)">
 <head>
     @await Html.PartialAsync("_AdminHead")
     <title>Audit @evt.Id · Synergos</title>
