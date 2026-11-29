@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Interfaces;
@@ -56,16 +57,18 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
         string? scope = null,
         CancellationToken cancellationToken = default)
     {
-        var nodes = ResolveNodes();
-        if (nodes.Count == 0)
+        var (sitio, nodes) = ResolveNodes();
+        if (sitio is null || nodes.Count == 0)
         {
             return Task.FromResult<IReadOnlyList<StayDetail>>(Array.Empty<StayDetail>());
         }
 
         // Las etiquetas se resuelven UNA vez por llamada, no una por estadía: son las mismas
-        // nueve para todo el catálogo y cada lectura del diccionario es una búsqueda.
-        var specLabels = ResolveSpecLabels();
-        var reviewLabels = ResolveReviewLabels();
+        // nueve para todo el catálogo y cada lectura del diccionario es una búsqueda. Y en la cultura del sitio: la ficha
+        // se pide a la API, que no es una página (D-VERT-2.3).
+        var cultura = CulturaDelCatalogo.De(_umbracoContextAccessor, sitio);
+        var specLabels = ResolveSpecLabels(cultura);
+        var reviewLabels = ResolveReviewLabels(cultura);
 
         var stays = new List<StayDetail>(nodes.Count);
         foreach (var node in nodes)
@@ -112,16 +115,16 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
     }
 
     /// <summary>
-    /// Los <c>stayListing</c> publicados bajo el siteRoot configurado.
+    /// El siteRoot configurado y los <c>stayListing</c> publicados bajo él.
     /// </summary>
-    private IReadOnlyList<IPublishedContent> ResolveNodes()
+    private (IPublishedContent? Sitio, IReadOnlyList<IPublishedContent> Nodes) ResolveNodes()
     {
         if (!_umbracoContextAccessor.TryGetUmbracoContext(out var umbracoContext) || umbracoContext.Content is null)
         {
             // Fuera de un contexto de Umbraco no hay contenido que servir. Catálogo vacío y no
             // una excepción: la pantalla se degrada, no revienta.
             _logger.LogWarning("UmbracoStayContentSource: sin UmbracoContext; se sirve catálogo vacío.");
-            return Array.Empty<IPublishedContent>();
+            return (null, Array.Empty<IPublishedContent>());
         }
 
         var brandKey = _settings.CurrentValue.Scopes.TryGetValue(Vertical, out var b) && !string.IsNullOrWhiteSpace(b)
@@ -136,7 +139,7 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
             _logger.LogError(
                 "UmbracoStayContentSource: falta Synergos:Catalog:Scopes:{Vertical}. NO se sirve catálogo.",
                 Vertical);
-            return Array.Empty<IPublishedContent>();
+            return (null, Array.Empty<IPublishedContent>());
         }
 
         var siteRoot = umbracoContext.Content.GetAtRoot()
@@ -147,10 +150,10 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
         if (siteRoot is null)
         {
             _logger.LogError("UmbracoStayContentSource: no existe un siteRoot con brandKey '{BrandKey}'.", brandKey);
-            return Array.Empty<IPublishedContent>();
+            return (null, Array.Empty<IPublishedContent>());
         }
 
-        return siteRoot.DescendantsOfType(StayListingAlias).ToList();
+        return (siteRoot, siteRoot.DescendantsOfType(StayListingAlias).ToList());
     }
 
     /// <summary>
@@ -162,12 +165,9 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
     /// la ficha saldría con etiquetas en blanco —o con la clave cruda, según el proveedor— en
     /// esa ventana.
     /// </remarks>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Globalization", "CA1304:Specify CultureInfo",
-        Justification = "La sobrecarga SIN CultureInfo resuelve la cultura de la PETICIÓN, que es exactamente lo que se quiere: las etiquetas del Dictionary siguen al idioma de la página que se está pintando (es-CO / en-US). Fijar una cultura las congelaría a una — sería el defecto, no el arreglo (#134).")]
-    private StaySpecLabels ResolveSpecLabels()
+    private StaySpecLabels ResolveSpecLabels(CultureInfo cultura)
     {
-        var dictionary = _dictionaryFactory.CreateDictionary();
+        var dictionary = _dictionaryFactory.CreateDictionary(cultura);
 
         return new StaySpecLabels(
             Rooms: Translate(dictionary, "Stay.Spec.Rooms", "Habitaciones"),
@@ -180,12 +180,9 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
     /// <summary>
     /// Los nombres de los cuatro ejes de reseñas, del Dictionary uSync con respaldo en es-CO.
     /// </summary>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage(
-        "Globalization", "CA1304:Specify CultureInfo",
-        Justification = "La sobrecarga SIN CultureInfo resuelve la cultura de la PETICIÓN, que es exactamente lo que se quiere: las etiquetas del Dictionary siguen al idioma de la página que se está pintando (es-CO / en-US). Fijar una cultura las congelaría a una — sería el defecto, no el arreglo (#134).")]
-    private StayReviewLabels ResolveReviewLabels()
+    private StayReviewLabels ResolveReviewLabels(CultureInfo cultura)
     {
-        var dictionary = _dictionaryFactory.CreateDictionary();
+        var dictionary = _dictionaryFactory.CreateDictionary(cultura);
 
         return new StayReviewLabels(
             Cleanliness: Translate(dictionary, "Stay.Review.Cleanliness", "Limpieza"),
