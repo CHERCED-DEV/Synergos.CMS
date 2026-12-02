@@ -1,0 +1,10 @@
+@model Umbraco.Cms.Core.Models.Blocks.BlockGridItem
+@*
+    <synergos-flujo> envuelve la agenda del día del personal (011-booking-reserva, D-011-R3): el coordinador sin render de
+    reservas.agenda, un flujo del personal sólo con la lectura «detalle». La CLAVE la pone el servidor, no el bundle, y
+    CoordinadorDelFlujoEnLasVistasTests la cruza con la tabla de la puerta y con Synergos:Puerta:Flujos. El style en línea
+    es para antes de que el bundle defina la etiqueta.
+*@
+<synergos-flujo flujo="reservas.agenda" style="display:contents">
+    @await Html.PartialAsync("SynHost/Agenda", Model.Content)
+</synergos-flujo>

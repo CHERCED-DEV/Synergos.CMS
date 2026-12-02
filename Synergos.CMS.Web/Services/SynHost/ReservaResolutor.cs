@@ -107,24 +107,5 @@ public sealed class ReservaResolutor : IResolutorSynHost<ReservaProps>
         => _contexto.TryGetUmbracoContext(out var contexto) ? contexto.PublishedRequest?.PublishedContent : null;
 
     /// <summary>El servicio de la ficha, o <c>null</c> si no está marcada reservable o le falta algo para reservarse.</summary>
-    private ServicioReservable? Servicio(IPublishedContent? ficha)
-    {
-        if (ficha is null || !ficha.Value<bool>(_fallback, FichaReservable.Marca)) return null;
-
-        var duracion = ficha.Value<int>(_fallback, "duracionMinutos");
-        var abre = ficha.Value<string>(_fallback, "abre")?.Trim();
-        var cierra = ficha.Value<string>(_fallback, "cierra")?.Trim();
-        var dias = FichaReservable.DiasDe(ficha.Value<IEnumerable<string>>(_fallback, "diasDeAtencion"))
-            .Select(d => d.ToString()).ToList();
-
-        var horario = FichaReservable.Hora(abre) is { } desde && FichaReservable.Hora(cierra) is { } hasta && desde < hasta;
-        if (duracion <= 0 || dias.Count == 0 || !horario)
-        {
-            _log.LogWarning("La ficha {Ficha} está marcada reservable y le falta duración, días u horario: no se ofrece para reservar.", ficha.Key);
-            return null;
-        }
-
-        return new ServicioReservable(ficha.Key.ToString("D"), ficha.Name ?? string.Empty, duracion, dias, abre!, cierra!,
-            Math.Max(0, ficha.Value<int>(_fallback, "plazoCancelacionHoras")));
-    }
+    private ServicioReservable? Servicio(IPublishedContent? ficha) => ServiciosReservables.De(ficha, _fallback, _log);
 }
