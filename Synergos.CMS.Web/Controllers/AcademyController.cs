@@ -818,22 +818,10 @@ public sealed class AcademyController : ControllerBase
     /// (<c>Principiante|Intermedio|Avanzado</c>): sin traducirla, «Avanzado» pedía <c>level=advanced</c> y pintaba 0 cursos.
     /// Sin nivel, sin filtro; uno desconocido se pasa tal cual y no encuentra nada, como antes.
     /// </summary>
+    /// <remarks>La regla es UNA y vive en <see cref="Synergos.CMS.Application.Services.Impl.CatalogoDeEducacion.NivelDelCatalogo"/>:
+    /// la comparte la lectura genérica de los cursos (D-VERT-3, tanda 2).</remarks>
     internal static string? NivelDelCatalogo(string? level)
-    {
-        if (string.IsNullOrWhiteSpace(level))
-        {
-            return null;
-        }
-
-        var limpio = level.Trim();
-        return limpio.ToLowerInvariant() switch
-        {
-            "advanced" or "avanzado" => "Avanzado",
-            "intermediate" or "intermedio" => "Intermedio",
-            "beginner" or "principiante" => "Principiante",
-            _ => limpio,
-        };
-    }
+        => Synergos.CMS.Application.Services.Impl.CatalogoDeEducacion.NivelDelCatalogo(level);
 
     // Vocabulario de nivel que la UI lee: 'beginner' | 'intermediate' | 'advanced'.
     // La data del catálogo viene en español (Principiante/Intermedio/Avanzado).
