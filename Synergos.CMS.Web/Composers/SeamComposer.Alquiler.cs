@@ -56,6 +56,12 @@ public sealed partial class SeamComposer
                 ? new CatalogEquipmentCatalogProvider(sp.GetRequiredService<ICatalogSource<RentalEquipment>>())
                 : new StubEquipmentCatalogProvider());
 
+        // D-VERT-3.1b, tanda 3 — «Mis alquileres» en las lecturas genéricas de pedidos (api/lecturas/alquiler/pedidos): por
+        // AlquileresDelCliente, lo mismo que lee la app (reconciliación con la puerta y un contrato ajeno que no existe).
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDePedidos>(sp => new Synergos.CMS.Web.Services.Lecturas.LecturaDePedidosDeAlquiler(
+            new AlquileresDelCliente(sp.GetRequiredService<EquipmentAgreementLedger>(), sp.GetRequiredService<ArtefactoDeAlquiler>()),
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // D-VERT-3, tanda 2 — los equipos en las lecturas genéricas (api/lecturas/alquiler/…), sobre la fachada del catálogo.
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeAlquiler.Lectura(
             sp.GetRequiredService<IEquipmentCatalogProvider>(),
