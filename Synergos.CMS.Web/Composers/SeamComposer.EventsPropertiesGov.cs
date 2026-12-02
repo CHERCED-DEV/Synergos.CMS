@@ -397,6 +397,13 @@ public sealed partial class SeamComposer
                 ? new CatalogTramiteCatalogProvider(sp.GetRequiredService<ICatalogSource<TramiteDetail>>())
                 : new StubTramiteCatalogProvider());
 
+        // D-VERT-3.1b, tanda 3 — la carpeta del ciudadano en las lecturas genéricas de pedidos (api/lecturas/gobierno/pedidos):
+        // por SolicitudesDelCiudadano, lo mismo que lee la carpeta de la app (reconciliación con la puerta y regla de ajeno).
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDePedidos>(sp => new Synergos.CMS.Web.Services.Lecturas.LecturaDePedidosDeGobierno(
+            new SolicitudesDelCiudadano(sp.GetRequiredService<ICaseTrackingProvider>(), sp.GetService<ArtefactoDelExpediente>()),
+            sp.GetRequiredService<ICaseTrackingProvider>(),
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // D-VERT-3, tanda 1 — los trámites en las lecturas genéricas (api/lecturas/gobierno/…), sobre la fachada del portal.
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeGobierno.Lectura(
             sp.GetRequiredService<ITramiteCatalogProvider>(),
