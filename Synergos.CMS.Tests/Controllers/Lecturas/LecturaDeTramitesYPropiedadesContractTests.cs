@@ -83,8 +83,8 @@ public sealed class LecturaDeTramitesYPropiedadesContractTests
     }
 
     /// <summary>
-    /// El contenido escribe la operación <c>rent</c>/<c>sale</c> y la muestra <c>arriendo</c>/<c>venta</c>: un arriendo,
-    /// en cualquiera de las dos, dice que su precio es por mes; una venta, no.
+    /// El catálogo escribe la operación <c>arriendo</c>/<c>venta</c> y la API de la app la traduce a <c>rent</c>/<c>sale</c>:
+    /// un arriendo, en cualquiera de las dos grafías, dice que su precio es por mes; una venta, no.
     /// </summary>
     [Theory]
     [InlineData("rent", true)]

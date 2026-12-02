@@ -12,9 +12,10 @@ namespace Synergos.CMS.Application.Services.Impl;
 /// <remarks>
 /// <para><b>Sobre la fachada</b>, como Eventos: el buscador mezcla los inmuebles que publicó el agente.</para>
 ///
-/// <para><b>Un canon no es un precio de venta.</b> La operación viaja como la escribe la fuente (el contenido dice
-/// <c>rent</c>/<c>sale</c> y la muestra <c>arriendo</c>/<c>venta</c>), y un arriendo lleva además <c>periodo: mes</c>, para
-/// que la tarjeta no pinte el canon como si fuera el precio del inmueble. El contacto del agente no viaja.</para>
+/// <para><b>Un canon no es un precio de venta.</b> La operación viaja como la escribe el catálogo (<c>arriendo</c>/
+/// <c>venta</c>; la API de la app la traduce a <c>rent</c>/<c>sale</c> al salir, en <c>RealtyController</c>), y un arriendo
+/// lleva además <c>periodo: mes</c>, para que la tarjeta no pinte el canon como si fuera el precio del inmueble. Se aceptan
+/// las dos grafías, como en <c>FuentesDeCatalogo</c>. El contacto del agente no viaja.</para>
 /// </remarks>
 public static class CatalogoDePropiedades
 {
