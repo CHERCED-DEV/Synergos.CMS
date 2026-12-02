@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Synergos.Bff.Core;
 using Synergos.Bff.Core.Flow;
 using Synergos.Bff.Pasos.Http;
@@ -84,8 +85,17 @@ public static class OrquestadorDeclarado
         // La zona del sitio, en la que un aviso escribe una hora (NM-2 de 010, NN-6 de 003): la del orquestador, o la de Bogotá.
         var zona = TimeZoneInfo.FindSystemTimeZoneById(
             builder.Configuration[$"{vocabulario.Origin}:ZonaHoraria"] is { Length: > 0 } declarada ? declarada : PasoAvisar.ZonaPorDefecto);
+        // El recordatorio (D-011-R2, promovido de Salud): con el reloj del orquestador y {Origen}:Recordatorio:HorasAntes.
+        var horasDelRecordatorio = builder.Configuration.GetValue(
+            $"{vocabulario.Origin}:{PasosDelRecordatorio.HorasAntesClave}", PasoMomentoAntes.HorasPorDefecto);
         builder.Services.AddSingleton<IRegistroDePasos>(sp => PasosComunes.Registro(sp.GetRequiredService<PuertosHttp>(), zona,
-            [new PasoLeerOriginal(sp.GetRequiredService<ISagaStore<SagaDeFlujo>>(), TiposDeValor.Sumados(sp.GetServices<TiposDeValor>())), .. propios]));
+            [
+                new PasoLeerOriginal(sp.GetRequiredService<ISagaStore<SagaDeFlujo>>(), TiposDeValor.Sumados(sp.GetServices<TiposDeValor>())),
+                .. PasosDelRecordatorio.Pasos(sp.GetRequiredService<TimeProvider>(), horasDelRecordatorio,
+                    sp.GetRequiredService<IAvisosProgramados>(), zona,
+                    sp.GetRequiredService<ILoggerFactory>().CreateLogger("Synergos.Bff.Pasos.Recordatorio")),
+                .. propios,
+            ]));
         return builder.AddFlujosGenericos(vocabulario, ensamblado);
     }
 }
