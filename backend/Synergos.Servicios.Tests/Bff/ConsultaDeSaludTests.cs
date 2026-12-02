@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Synergos.Bff.Salud.Contracts;
 using Synergos.CMS.Tests.Architecture;
 using Synergos.Shared;
@@ -19,6 +20,13 @@ namespace Synergos.CMS.Tests.Bff;
 public sealed class ConsultaDeSaludTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateTimeOffset Lunes = new(2027, 3, 15, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// El «ahora» de Booking y del orquestador: dos semanas antes del lunes de las citas, y avanza un poco en cada lectura
+    /// para que dos hechos seguidos no empaten. Con el reloj del sistema, el 15 de marzo de 2027 las citas habrían caído
+    /// en el pasado y Booking las habría rechazado (window_in_the_past).
+    /// </summary>
+    private static readonly TimeProvider Reloj = new RelojQueAvanza(Lunes.AddDays(-14));
     private readonly ConsultaReal _s = new();
 
     public async Task InitializeAsync()
@@ -77,6 +85,13 @@ public sealed class ConsultaDeSaludTests : IAsyncLifetime, IDisposable
         Assert.NotEqual(HttpStatusCode.OK, mal.StatusCode);
     }
 
+    private sealed class RelojQueAvanza(DateTimeOffset inicio) : TimeProvider
+    {
+        private long _lecturas;
+
+        public override DateTimeOffset GetUtcNow() => inicio.AddMilliseconds(Interlocked.Increment(ref _lecturas));
+    }
+
     private sealed class ConsultaReal : IDisposable
     {
         private const string Llave = "llave-de-la-consulta";
@@ -86,7 +101,7 @@ public sealed class ConsultaDeSaludTests : IAsyncLifetime, IDisposable
 
         public ConsultaReal()
         {
-            Capacidades = new ArnesDeCapacidades()
+            Capacidades = new ArnesDeCapacidades(Reloj)
                 .Levanta<Synergos.Api.Booking.Contracts.HoldResponse>("booking")
                 .Levanta<Synergos.Api.Workflow.Contracts.InstanceResponse>("workflow")
                 .Levanta<Synergos.Api.Signing.Contracts.SealResponse>("signing");
@@ -94,7 +109,12 @@ public sealed class ConsultaDeSaludTests : IAsyncLifetime, IDisposable
             {
                 b.UseSetting("salud:Storage:Root", _raiz);
                 b.UseSetting("Salud:ApiKey", Llave);
-                b.ConfigureTestServices(s => s.AddSingleton<IHttpClientFactory>(Capacidades));
+                b.ConfigureTestServices(s =>
+                {
+                    s.AddSingleton<IHttpClientFactory>(Capacidades);
+                    s.RemoveAll<TimeProvider>();
+                    s.AddSingleton(Reloj);
+                });
             });
             Orquestador = _fabrica.CreateClient();
             Orquestador.DefaultRequestHeaders.Add(SharedKeyAuth.HeaderName, Llave);

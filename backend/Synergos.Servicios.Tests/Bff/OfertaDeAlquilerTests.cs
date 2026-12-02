@@ -25,7 +25,15 @@ public sealed class OfertaDeAlquilerTests
     {
         private readonly string _raiz = Path.Combine(Path.GetTempPath(), "oferta-alquiler-" + Guid.NewGuid().ToString("N"));
 
-        public ArnesDeCapacidades Capacidades { get; } = new ArnesDeCapacidades()
+        /// <summary>
+        /// El reloj del test, el mismo para el orquestador y las capacidades. Empieza en noviembre de 2026, así que la
+        /// ventana de los tests es futura para siempre y no sólo hasta que el calendario la alcance. Avanza un poco en
+        /// cada lectura: con un reloj quieto, tres reservas se confirman en el mismo instante y «la primera en llegar» deja
+        /// de tener orden.
+        /// </summary>
+        public static readonly TimeProvider Reloj = new RelojQueAvanza(new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero));
+
+        public ArnesDeCapacidades Capacidades { get; } = new ArnesDeCapacidades(Reloj)
             .Levanta<Synergos.Api.Booking.Contracts.HoldResponse>("booking")
             .Levanta<Synergos.Api.Pricing.Contracts.PriceResponse>("pricing");
 
@@ -37,7 +45,7 @@ public sealed class OfertaDeAlquilerTests
         {
             Clientes = new AlquilerCapabilities(Capacidades);
             Ofertas = new OfertaDeAlquiler(Clientes,
-                Options.Create(new SagaStorageOptions { Root = _raiz }), TimeProvider.System, NullLogger<OfertaDeAlquiler>.Instance);
+                Options.Create(new SagaStorageOptions { Root = _raiz }), Reloj, NullLogger<OfertaDeAlquiler>.Instance);
         }
 
         /// <summary>Una publicación, con su llave: una nueva cada vez, como la manda el CMS al publicar la ficha.</summary>
@@ -195,7 +203,9 @@ public sealed class OfertaDeAlquilerTests
     {
         using var b = new Banco();
         Assert.True((await b.Publicar(Andamio(unidades: 3))).IsOk);
-        var ventana = TimeWindow.Of(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero));
+        // Un mes después del «ahora» del reloj del test, que es también el de Api.Booking.
+        var inicio = Banco.Reloj.GetUtcNow().Date.AddMonths(1);
+        var ventana = TimeWindow.Of(new DateTimeOffset(inicio, TimeSpan.Zero), new DateTimeOffset(inicio.AddDays(7), TimeSpan.Zero));
         var reservas = new[] { await b.Reservar("andamio-6m", ventana, "m-1"), await b.Reservar("andamio-6m", ventana, "m-2"),
             await b.Reservar("andamio-6m", ventana, "m-3") };
 
@@ -210,6 +220,13 @@ public sealed class OfertaDeAlquilerTests
         // Republicar sin cambiar las unidades no revisa otra vez, y lo que se sabe de la última no se borra.
         var otra = await b.Publicar(Andamio(unidades: 1, valorDia: 41_000m));
         Assert.Equal(reservas[1..].Order(), otra.Value.ReservasFuera!.Order());
+    }
+
+    private sealed class RelojQueAvanza(DateTimeOffset inicio) : TimeProvider
+    {
+        private long _lecturas;
+
+        public override DateTimeOffset GetUtcNow() => inicio.AddMilliseconds(Interlocked.Increment(ref _lecturas));
     }
 
     [Theory]
