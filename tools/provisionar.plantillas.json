@@ -38,11 +38,11 @@
     "body": "<p>Hola {nombre}:</p><p>Tu compra <b>{numero}</b> en {sitio} quedó confirmada y su envío quedó registrado con la transportadora. Total cobrado: <b>{total}</b>.</p><p>Lo que compraste está en <a href=\"{enlace}\">{enlace}</a>.</p>"
   },
   {
-    "_": "El aviso de una reserva de servicio confirmada (011-booking-reserva): lo manda el paso notifications.avisar al final de «cerrar» en reservas.servicio, a quien reservó y a la dirección que pone la puerta, que nunca se guarda en la saga. Los marcadores son los valores FIJOS del paso (nombre, numero, total, enlace, sitio). El servicio, el día y la hora NO van en el correo hasta que el aviso admita valores declarados (NN-6): están en el enlace, y el texto no promete otra cosa.",
+    "_": "El aviso de una reserva de servicio confirmada (011-booking-reserva): lo manda el paso notifications.avisar al final de «cerrar» en reservas.servicio, a quien reservó y a la dirección que pone la puerta, que nunca se guarda en la saga. Los marcadores son los valores FIJOS del paso (nombre, numero, total, enlace, sitio) y el DECLARADO {ventana} (NN-6), en la hora del sitio: el día y la franja de la reserva (D-011-R2). El servicio está en el enlace.",
     "key": "reservas.servicio.confirmada",
     "channel": "Email",
     "subject": "Tu reserva {numero} está confirmada",
-    "body": "<p>Hola {nombre}:</p><p>Tu reserva <b>{numero}</b> en {sitio} quedó confirmada. Total: <b>{total}</b>.</p><p>El servicio, el día y la hora están en <a href=\"{enlace}\">{enlace}</a>; ábrelo con tu sesión para verla.</p>"
+    "body": "<p>Hola {nombre}:</p><p>Tu reserva <b>{numero}</b> en {sitio} quedó confirmada para el <b>{ventana}</b>. Total: <b>{total}</b>.</p><p>El detalle está en <a href=\"{enlace}\">{enlace}</a>; ábrelo con tu sesión para verla.</p>"
   },
   {
     "_": "El recordatorio de una reserva de servicio (011-booking-reserva, D-011-R2): lo programa el paso común notifications.recordar al final de «cerrar» en reservas.servicio para que Api.Notifications lo mande el día antes (Reservas:Recordatorio:HorasAntes, 24 por defecto); una reserva para dentro de menos de eso no lo programa. Cancelarla lo retira (reservas.cancelacion, notifications.retirar). Los marcadores son los FIJOS del paso, sin el total (nombre, numero, enlace, sitio), y el DECLARADO {ventana}, en la hora del sitio. No invita a cancelar en línea: a esa hora el plazo de la ficha ya venció.",
