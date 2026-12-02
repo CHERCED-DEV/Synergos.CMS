@@ -106,19 +106,16 @@ public sealed class TravelController : ControllerBase
 
         // Geo por oferta (mapa SH-8): cada room type pertenece a una estadía
         // sembrada del IStayContentProvider — resolver una vez por código.
-        var staysByRoomType = new Dictionary<string, StayDetail?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var code in offers.Select(o => o.RoomTypeCode).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            staysByRoomType[code] = await _stays.GetStayAsync(code, cancellationToken);
-        }
+        var staysByRoomType = await BookingController.EstadiasPorCodigoAsync(_stays, offers, cancellationToken);
 
         // El destino que se escribe filtra por la ciudad (o la región) de la estadía; antes se ignoraba y salían todas
-        // (D-016-C25). Sin destino, todas.
+        // (D-016-C25). Sin destino, todas LAS QUE TIENEN ESTADÍA: una habitación que ninguna estadía declara —el código
+        // que llega antes que su contenido— no se ofrece (D-REL-2).
         var lugar = DestinoDe(destination);
         var noches = checkOut.DayNumber - checkIn.DayNumber;
         var results = offers
-            .Where(o => lugar.Length == 0 || staysByRoomType.GetValueOrDefault(o.RoomTypeCode) is { } s
-                && (Plegar(s.City) == lugar || Plegar(s.Region) == lugar))
+            .Where(o => staysByRoomType.GetValueOrDefault(o.RoomTypeCode) is { } s
+                && (lugar.Length == 0 || Plegar(s.City) == lugar || Plegar(s.Region) == lugar))
             .Select(o =>
         {
             var stay = staysByRoomType.GetValueOrDefault(o.RoomTypeCode);

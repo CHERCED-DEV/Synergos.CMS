@@ -128,6 +128,17 @@ public sealed class ReservaDelCmsTests
             props.Servicios!.Select(s => (s.Nombre, s.DuracionMinutos)));
     }
 
+    /// <summary>D-011-R2: cada servicio viaja con el plazo de SU ficha, el mismo número con que la agenda deja cancelar.</summary>
+    [Fact]
+    public void Cada_servicio_lleva_el_plazo_para_cancelar_de_su_ficha_y_nunca_negativo()
+    {
+        var props = Resolver(Declarado(CaminoDeReserva.Puerta), Puerta(true), ElementoFalso.Con(("heading", "Reserva tu cita")),
+            Pagina("Reservar"), Sitio(FichaReservable(Masaje, "Masaje terapéutico · 60 min", plazo: 24),
+                FichaReservable(Guid.NewGuid(), "Auditorio · jornada", plazo: 72), FichaReservable(Guid.NewGuid(), "Sala · 2 h", plazo: -5)));
+
+        Assert.Equal([24, 72, 0], props.Servicios!.Select(s => s.PlazoCancelacionHoras));
+    }
+
     [Fact]
     public void En_una_ficha_o_con_una_ficha_elegida_se_ofrece_esa_sola_y_no_las_del_sitio()
     {
@@ -279,10 +290,10 @@ public sealed class ReservaDelCmsTests
             ("enlaceAlternativo", enlace is null ? null : ElementoFalso.Enlace(enlace, "Escríbenos")));
 
     /// <summary>Una ficha con la composición «reservable», marcada o no.</summary>
-    private static IPublishedContent FichaReservable(Guid key, string nombre, bool reservable = true, int duracion = 60)
+    private static IPublishedContent FichaReservable(Guid key, string nombre, bool reservable = true, int duracion = 60, int plazo = 24)
         => ElementoFalso.Ficha(key, nombre,
             ("reservable", reservable), ("duracionMinutos", duracion), ("diasDeAtencion", new[] { "lunes", "viernes" }),
-            ("abre", "08:00"), ("cierra", "18:00"));
+            ("abre", "08:00"), ("cierra", "18:00"), ("plazoCancelacionHoras", plazo));
 
     /// <summary>Una página que no es una ficha: no tiene ninguna propiedad de la composición.</summary>
     private static IPublishedContent Pagina(string nombre)

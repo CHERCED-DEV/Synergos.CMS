@@ -242,7 +242,11 @@ public sealed class RealtyWiringTests
         // 3. Y lo reciben los dos. Se cuenta la RESOLUCIÓN y no la mención: el composer nombra la
         //    clase en su comentario, y `Contains` sobre el fichero entero se leería como «lo
         //    usa» — el addendum #14 de `feedback_an_exemption_needs_a_signature_behind_it`.
-        var entregas = Regex.Count(composer, @"GetRequiredService<RealtyVisitLedger>\(\)");
+        // La lectura genérica de pedidos (D-VERT-3.1b) también lo recibe, pero LEE: no agenda, así que no es una de las
+        // dos implementaciones del eje 2. Se descuenta por su firma —su registro nombra la lectura— y no por un número.
+        var lecturas = Regex.Count(composer, @"LecturaDePedidosDePropiedades\(\s*sp\.GetRequiredService<RealtyVisitLedger>\(\)");
+        Assert.True(lecturas <= 1, $"La lectura genérica de pedidos recibe el registro {lecturas} veces y es una sola.");
+        var entregas = Regex.Count(composer, @"GetRequiredService<RealtyVisitLedger>\(\)") - lecturas;
         Assert.True(
             entregas == 2,
             $"El composer le entrega el registro a {entregas} implementación(es) del eje 2 y son "

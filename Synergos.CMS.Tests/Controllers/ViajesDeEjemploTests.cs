@@ -16,12 +16,12 @@ public sealed class ViajesDeEjemploTests
     private static readonly DateOnly Entrada = new(2026, 12, 10);
     private static readonly DateOnly Salida = new(2026, 12, 12);
 
-    private static TravelController Sut()
+    private static TravelController Sut(IStayContentProvider? estadias = null)
     {
         var precios = Substitute.For<IPriceFormatter>();
         precios.Format(Arg.Any<decimal>(), Arg.Any<string?>()).Returns(ci => $"$ {ci.ArgAt<decimal>(0)}");
         return new TravelController(new StubRoomAvailabilityProvider(), Substitute.For<IFlightAvailabilityProvider>(),
-            new StubCarRentalProvider(), Substitute.For<ITravelCartService>(), new StubStayContentProvider(), precios,
+            new StubCarRentalProvider(), Substitute.For<ITravelCartService>(), estadias ?? new StubStayContentProvider(), precios,
             Substitute.For<IMemberAccessGate>());
     }
 
@@ -51,6 +51,18 @@ public sealed class ViajesDeEjemploTests
 
         Assert.True(todas.Select(o => o.GetProperty("city").GetString()).Distinct().Count() > 1);
         Assert.Empty(ninguna);
+    }
+
+    [Fact] // D-REL-2: si el código llega antes que su contenido, Viajes no ofrece habitaciones huérfanas
+    public async Task Una_habitacion_que_ninguna_estadia_declara_no_se_ofrece()
+    {
+        var todas = Ofertas(await Sut(new EstadiasAntesDelLote()).SearchHotel(Entrada, Salida));
+        var cartagena = Ofertas(await Sut(new EstadiasAntesDelLote()).SearchHotel(Entrada, Salida, destination: "Cartagena"));
+
+        Assert.Equal(new[] { "STD", "DLX", "STE", "FAM" }, todas.Select(o => o.GetProperty("roomTypeCode").GetString()).Distinct());
+        Assert.All(todas, o => Assert.False(string.IsNullOrEmpty(o.GetProperty("stayId").GetString())));
+        Assert.Equal(new[] { "ctg-getsemani:STD", "ctg-bocagrande:FAM" },
+            cartagena.Select(o => $"{o.GetProperty("stayId").GetString()}:{o.GetProperty("roomTypeCode").GetString()}").Distinct());
     }
 
     [Fact]

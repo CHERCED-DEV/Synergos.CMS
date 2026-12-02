@@ -17,14 +17,20 @@ namespace Synergos.CMS.Application.Services.Impl;
 /// </remarks>
 public sealed class StubRoomAvailabilityProvider : IRoomAvailabilityProvider
 {
-    // Catálogo sembrado: 4 room types × 2 rate plans (refundable / non-refundable).
+    // Catálogo sembrado: 7 room types × 2 rate plans (refundable / non-refundable).
     // El non-refundable es ~10% más barato (research Booking.com).
+    // Cada código es de UNA estadía (stayRoomTypeCodes; la búsqueda de Viajes empata oferta y estadía por él). Los cuatro
+    // primeros son del resort que es el sitio de Hoteles (D-006-H1); los tres últimos, de Getsemaní, Ciprés y Zona T, con
+    // el precio y el cupo que tenían cuando compartían STD, DLX y STE.
     private static readonly IReadOnlyList<CatalogRoom> Catalog = new[]
     {
         new CatalogRoom("STD", "Habitación Estándar", 220_000m, 2, 6),
         new CatalogRoom("DLX", "Habitación Deluxe", 320_000m, 3, 4),
         new CatalogRoom("STE", "Suite Junior", 480_000m, 4, 2),
         new CatalogRoom("FAM", "Habitación Familiar", 540_000m, 5, 3),
+        new CatalogRoom("GTS", "Habitación Estándar", 220_000m, 2, 6),
+        new CatalogRoom("CPR", "Habitación Deluxe", 320_000m, 3, 4),
+        new CatalogRoom("ZNT", "Suite Junior", 480_000m, 4, 2),
     };
 
     public Task<IReadOnlyList<RoomOffer>> SearchAsync(AvailabilityQuery query, CancellationToken cancellationToken = default)

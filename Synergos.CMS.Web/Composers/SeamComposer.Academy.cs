@@ -88,6 +88,14 @@ public sealed partial class SeamComposer
                 ? sp.GetRequiredService<CatalogCourseCatalogProvider>()
                 : (ICourseCatalogProvider)sp.GetRequiredService<StubCourseCatalogProvider>());
 
+        // D-VERT-3.1b, tanda 3 — las matrículas en las lecturas genéricas de pedidos (api/lecturas/educacion/pedidos): por
+        // MatriculasDelEstudiante, lo mismo que «Mis cursos» (las activas, reconciliadas con la puerta), con lo que se pagó.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDePedidos>(sp => new Synergos.CMS.Web.Services.Lecturas.LecturaDePedidosDeEducacion(
+            new MatriculasDelEstudiante(sp.GetRequiredService<StubEnrollmentService>(), sp.GetService<RegistroDeMatriculasDeLaPuerta>()),
+            sp.GetRequiredService<ICourseCatalogProvider>(),
+            sp.GetRequiredService<IEnrollmentService>(),
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // D-VERT-3, tanda 2 — los cursos en las lecturas genéricas (api/lecturas/educacion/…), sobre la MISMA fachada que la
         // academia, y con su misma regla de nivel. Transient, como las demás lecturas.
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEducacion.Lectura(

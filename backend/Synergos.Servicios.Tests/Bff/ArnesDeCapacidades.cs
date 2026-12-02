@@ -88,6 +88,19 @@ public sealed class ArnesDeCapacidades : IHttpClientFactory, IDisposable
     /// arnés no pone por su cuenta.</param>
     public ArnesDeCapacidades Levanta<TMarcador>(string capacidad, params (string Clave, string Valor)[] ajustes)
         where TMarcador : class
+        => Levantar<TMarcador>(capacidad, null, ajustes);
+
+    /// <summary>
+    /// Como la otra, con el reloj de la capacidad (su <see cref="TimeProvider"/>) sustituido por <paramref name="reloj"/>:
+    /// para probar el borde de una regla que mira la hora en la capacidad, como el plazo para cancelar de la agenda
+    /// (011-booking-reserva, D-011-R2). Las capacidades registran <c>TimeProvider.System</c>, y el del test va después.
+    /// </summary>
+    public ArnesDeCapacidades Levanta<TMarcador>(string capacidad, TimeProvider reloj, params (string Clave, string Valor)[] ajustes)
+        where TMarcador : class
+        => Levantar<TMarcador>(capacidad, reloj, ajustes);
+
+    private ArnesDeCapacidades Levantar<TMarcador>(string capacidad, TimeProvider? reloj, (string Clave, string Valor)[] ajustes)
+        where TMarcador : class
     {
         var raiz = Path.Combine(Path.GetTempPath(), "arnes-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(raiz);
@@ -110,12 +123,13 @@ public sealed class ArnesDeCapacidades : IHttpClientFactory, IDisposable
                 b.UseSetting($"{capacidad}:Storage:Root", raiz);
                 b.UseSetting($"{capacidad}:ApiKey", Llave);
                 foreach (var (clave, valor) in ajustes) b.UseSetting(clave, valor);
-                if (_reloj is not null)
+                // El reloj de ESTA capacidad (D-011-R2) o, si no, el del arnés (tanda 84): el del test reemplaza al del sistema.
+                if ((reloj ?? _reloj) is { } suyo)
                 {
                     b.ConfigureTestServices(s =>
                     {
                         s.RemoveAll<TimeProvider>();
-                        s.AddSingleton(_reloj);
+                        s.AddSingleton(suyo);
                     });
                 }
             });

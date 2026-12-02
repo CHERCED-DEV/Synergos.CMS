@@ -34,9 +34,16 @@ public sealed class BookingWizardResolutor : IResolutorSynHost<BookingWizardProp
         var editor = new LectorDelEditor(elemento, _fallback, _log);
         var negocio = _negocio.Actual();
 
+        // La estadía elegida (D-006-H1) es la identidad del asistente: su nombre y su slug, que limita la búsqueda a sus
+        // habitaciones. Lo que no es una estadía (sin slug) no cuenta, y queda lo de siempre.
+        var estadia = elemento.Value<IPublishedContent>(_fallback, "estadia");
+        var slug = estadia?.Value<string>(_fallback, "staySlug")?.Trim().ToLowerInvariant();
+        var nombre = string.IsNullOrEmpty(slug) ? null : estadia!.Value<string>(_fallback, "stayName")?.Trim();
+
         return new ElementoResuelto<BookingWizardProps>(new BookingWizardProps(
-            DestinationLabel: editor.Texto("destinationLabel"),
+            DestinationLabel: string.IsNullOrEmpty(nombre) ? editor.Texto("destinationLabel") : nombre,
             ApiBase: negocio.ApiBase,
-            BookingPath: _caminos.Decidir(TravelShellResolutor.FlujoDeLaReserva, negocio.BookingPath)));
+            BookingPath: _caminos.Decidir(TravelShellResolutor.FlujoDeLaReserva, negocio.BookingPath),
+            Stay: string.IsNullOrEmpty(slug) ? null : slug));
     }
 }

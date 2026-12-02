@@ -79,7 +79,7 @@ public sealed class ContratoSynHostTests
                 ("subheading", "Elige el día y la hora"),
                 ("servicio", ElementoFalso.Ficha(Guid.Parse("51e3c7f8-96f8-4458-a650-5adec6126174"), "Masaje terapéutico · 60 min",
                     ("reservable", true), ("duracionMinutos", 60), ("diasDeAtencion", new[] { "lunes", "miércoles", "viernes" }),
-                    ("abre", "08:00"), ("cierra", "18:00"))),
+                    ("abre", "08:00"), ("cierra", "18:00"), ("plazoCancelacionHoras", 24))),
                 ("enlaceAlternativo", ElementoFalso.Enlace("/booking/reservar/", "Escríbenos")),
             },
             // La configuración de negocio no es del editor: sale de NegocioBase (ADR 0137).
@@ -109,6 +109,9 @@ public sealed class ContratoSynHostTests
             ["booking-wizard"] = new (string, object?)[]
             {
                 ("destinationLabel", "Hoteles SynergosLabs"),
+                // La estadía del catálogo (D-006-H1): su nombre gana sobre la etiqueta y su slug limita la búsqueda.
+                ("estadia", ElementoFalso.Ficha(Guid.Parse("8f2c4d6e-1a3b-4c5d-9e7f-0a1b2c3d4e5f"), "Torre Bocagrande Beach Resort",
+                    ("staySlug", "ctg-bocagrande"), ("stayName", "Torre Bocagrande Beach Resort"))),
             },
             // Nada del editor: la API es de negocio y el paciente lo resuelve el servidor desde la
             // sesión (#197).

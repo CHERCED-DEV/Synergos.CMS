@@ -321,13 +321,7 @@ public sealed class StubEnrollmentService : IEnrollmentService, IEnrollmentMetri
         }
 
         var email = student.Trim();
-        var mine = (await LoadAllEnrollmentsAsync(cancellationToken))
-            // Sólo las ACTIVAS: una en PendingPayment es un carrito abandonado, y ponerla entre
-            // «mis cursos» le diría al alumno que tiene acceso a algo que no pagó.
-            .Where(e => e.Status == EnrollmentStatus.Active
-                && string.Equals(e.StudentEmail, email, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(e => e.CreatedAt)
-            .ToList();
+        var mine = await MatriculasActivasDeAsync(email, cancellationToken);
 
         var rows = new List<StudentEnrollment>(mine.Count);
         foreach (var enrollment in mine)
@@ -349,6 +343,46 @@ public sealed class StubEnrollmentService : IEnrollmentService, IEnrollmentMetri
 
         return rows;
     }
+
+    /// <summary>
+    /// Lo «mío» de Educación, en UN sitio (D-VERT-3.1b): las matrículas ACTIVAS del estudiante, de la más reciente a la
+    /// más vieja, con lo que se pagó. Una en <c>PendingPayment</c> es un carrito abandonado: ponerla entre «mis cursos» le
+    /// diría que tiene acceso a algo que no pagó. De aquí salen «Mis cursos» (<see cref="GetEnrollmentsAsync"/>) y la
+    /// lectura genérica de pedidos.
+    /// </summary>
+    public async Task<IReadOnlyList<MatriculaActiva>> MatriculasActivasDeAsync(string student, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(student))
+        {
+            return Array.Empty<MatriculaActiva>();
+        }
+
+        var email = student.Trim();
+        return (await LoadAllEnrollmentsAsync(cancellationToken))
+            .Where(e => e.Status == EnrollmentStatus.Active
+                && string.Equals(e.StudentEmail, email, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(e => e.CreatedAt)
+            .Select(Activa)
+            .ToList();
+    }
+
+    /// <summary>Una matrícula activa por su id, con el correo de su estudiante, o nula si no existe o no está activa.</summary>
+    public async Task<MatriculaActiva?> MatriculaActivaAsync(string enrollmentId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(enrollmentId))
+        {
+            return null;
+        }
+
+        var id = enrollmentId.Trim();
+        return (await LoadAllEnrollmentsAsync(cancellationToken))
+            .Where(e => e.Status == EnrollmentStatus.Active && string.Equals(e.EnrollmentId, id, StringComparison.Ordinal))
+            .Select(Activa)
+            .FirstOrDefault();
+    }
+
+    private static MatriculaActiva Activa(PersistedEnrollment e)
+        => new(e.EnrollmentId, e.CourseId, e.StudentEmail, e.OrderRef, e.Total, e.Currency, e.CreatedAt);
 
     public async Task<CourseProgress> MarkLessonAsync(string courseId, string lessonId, string student, CancellationToken cancellationToken = default)
     {
@@ -889,6 +923,19 @@ public sealed class StubEnrollmentService : IEnrollmentService, IEnrollmentMetri
 /// keyed por <see cref="EnrollmentId"/>: es el único identificador presente en
 /// AMBAS ramas (<see cref="OrderRef"/> es null en la rama gratis).
 /// </summary>
+/// <summary>
+/// Una matrícula activa con lo que se pagó (D-VERT-3.1b): la ve «Mis cursos» y la lectura genérica de pedidos.
+/// <see cref="OrderRef"/> es nulo en un curso gratuito, y entonces <see cref="Total"/> es cero.
+/// </summary>
+public sealed record MatriculaActiva(
+    string EnrollmentId,
+    string CourseId,
+    string Estudiante,
+    string? OrderRef,
+    decimal Total,
+    string Currency,
+    DateTimeOffset CreatedAt);
+
 internal sealed record PersistedEnrollment(
     string EnrollmentId,
     string CourseId,
