@@ -10,6 +10,16 @@ public interface ILecturaDePedidos : ILecturaDeUnVertical
     Task<IReadOnlyList<PedidoDelMiembro>> DelMiembroAsync(Guid miembro, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Los pedidos del miembro de la <paramref name="sesion"/> (D-VERT-3.1b). Por defecto, los de su clave; un vertical que
+    /// reconoce a su cliente por otra cosa —Eventos, Educación y Propiedades, por el correo— lo sobrescribe, con la misma
+    /// regla que su app. Sin clave en la sesión, ninguno.
+    /// </summary>
+    Task<IReadOnlyList<PedidoDelMiembro>> DelMiembroAsync(IMemberAccessGate sesion, CancellationToken cancellationToken = default)
+        => sesion?.CurrentMemberKey is Guid miembro
+            ? DelMiembroAsync(miembro, cancellationToken)
+            : Task.FromResult<IReadOnlyList<PedidoDelMiembro>>([]);
+
+    /// <summary>
     /// El seguimiento de un pedido por su referencia. La referencia es la credencial de quien compró sin cuenta; si el
     /// pedido tiene dueño, otro miembro no lo lee (<see cref="ResultadoDeLaLectura.Ajena"/>), salvo el personal.
     /// </summary>

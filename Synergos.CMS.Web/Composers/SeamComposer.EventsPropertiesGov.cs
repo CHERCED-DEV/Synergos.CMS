@@ -59,6 +59,13 @@ public sealed partial class SeamComposer
                     sp.GetRequiredService<IJsonEntityStore>())
                 : new StubEventCatalogProvider());
 
+        // D-VERT-3.1b, tanda 3 — las compras de entradas en las lecturas genéricas de pedidos (api/lecturas/eventos/pedidos):
+        // por EntradasDelAsistente, lo mismo que «Mis entradas» (las del portador, reconciliadas con la puerta), sin el QR.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDePedidos>(sp => new Synergos.CMS.Web.Services.Lecturas.LecturaDePedidosDeEventos(
+            new EntradasDelAsistente(sp.GetRequiredService<EventTicketLedger>(), sp.GetService<ArtefactoDeEventos>()),
+            sp.GetRequiredService<IEventCatalogProvider>(),
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // D-VERT-3, tanda 1 — la agenda en las lecturas genéricas (api/lecturas/eventos/…), sobre la MISMA fachada que la
         // app: con lo que publicó el organizador encima del contenido. Transient, como las de la tienda y Salud.
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEventos.Lectura(
