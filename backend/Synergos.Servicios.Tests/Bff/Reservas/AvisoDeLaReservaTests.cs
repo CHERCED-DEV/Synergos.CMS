@@ -14,8 +14,10 @@ namespace Synergos.CMS.Tests.Bff.Reservas;
 /// </remarks>
 public sealed class AvisoDeLaReservaTests
 {
+    /// <summary>Las entregas del aviso de la confirmación (el recordatorio, D-011-R2, es otra entrega y otra plantilla).</summary>
     private static async Task<List<JsonElement>> Entregas(ReservaDeServicioReal r)
-        => (await r.Leer("notifications", "v1/deliveries?toKind=reservas.cliente&toId=u-1")).GetProperty("items").EnumerateArray().ToList();
+        => (await r.Leer("notifications", "v1/deliveries?toKind=reservas.cliente&toId=u-1")).GetProperty("items").EnumerateArray()
+            .Where(e => e.GetProperty("templateKey").GetString() == "reservas.servicio.confirmada").ToList();
 
     [Fact]
     public async Task Al_confirmar_sale_un_correo_con_el_numero_que_vio_quien_reservo()

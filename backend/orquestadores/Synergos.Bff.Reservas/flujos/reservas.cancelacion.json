@@ -1,0 +1,52 @@
+{
+  "clave": "reservas.cancelacion",
+  "posterior_a": "reservas.servicio",
+  "entrada": ["cliente", "reserva"],
+  "tipos": {
+    "cliente": { "de": "sujeto" },
+    "reserva": "texto",
+    "contacto": { "de": "contacto" },
+    "cobroId": { "tipo": "texto?", "de": "original" },
+    "total": { "tipo": "dinero", "de": "original" },
+    "ventana": { "tipo": "ventana", "de": "original" },
+    "reservaId": { "tipo": "texto", "de": "original" },
+    "recordatorioId": { "tipo": "texto?", "de": "original" }
+  },
+  "salida": ["reserva", "total"],
+  "efimera": { "abrir": ["contacto"] },
+  "fases": {
+    "abrir": ["original", "cancelar", "retirar", "devolver", "avisar"]
+  },
+  "pasos": {
+    "original": {
+      "tipo": "flow.leer-original",
+      "lee": ["reserva"],
+      "escribe": ["cobroId", "total", "ventana", "reservaId", "recordatorioId"]
+    },
+    "cancelar": {
+      "tipo": "booking.cancelar",
+      "lee": ["reservaId"],
+      "motivo": "la agenda no dejó cancelar la reserva"
+    },
+    "retirar": {
+      "tipo": "notifications.retirar",
+      "lee": ["recordatorioId"],
+      "motivo": "no se pudo retirar el recordatorio de la reserva"
+    },
+    "devolver": {
+      "tipo": "payments.devolver",
+      "lee": ["cobroId", "total"],
+      "llave": "refund",
+      "omitir_si_falta": "cobroId",
+      "motivo": "no se pudo devolver el cobro de la reserva"
+    },
+    "avisar": {
+      "tipo": "notifications.avisar",
+      "lee": ["cliente", "contacto", "total"],
+      "llave": "avisar",
+      "plantilla": "reservas.cancelacion.confirmada",
+      "valores": ["ventana"],
+      "al_fallar": "seguir"
+    }
+  }
+}
