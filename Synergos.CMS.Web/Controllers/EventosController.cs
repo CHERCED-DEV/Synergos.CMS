@@ -105,8 +105,7 @@ public sealed class EventosController : ControllerBase
     /// </summary>
     private (IActionResult? denied, string email) RequireMemberEmail()
     {
-        var email = _gate.CurrentMemberEmail;
-        if (!_gate.IsAuthenticated || string.IsNullOrWhiteSpace(email))
+        if (EntradasDelAsistente.Correo(_gate) is not { } email)
         {
             return (Unauthorized(new { error = "Se requiere iniciar sesión." }), string.Empty);
         }
@@ -446,11 +445,8 @@ public sealed class EventosController : ControllerBase
         // MemberKey —que es el sujeto con que la puerta abrió la compra—, y no por el correo: un correo
         // lo escribe cualquiera en un checkout anónimo, y cada orden ajena con el suyo sería una consulta
         // al orquestador más en cada carga de su lista.
-        if (_artefacto is not null && _gate.CurrentMemberKey is { } clave && clave != Guid.Empty)
-        {
-            var miembro = clave.ToString("n");
-            await _artefacto.ReconciliarAsync(o => string.Equals(o.BuyerId, miembro, StringComparison.Ordinal), cancellationToken);
-        }
+        // La regla vive en EntradasDelAsistente (D-VERT-3.1b): la misma que usa la lectura genérica de pedidos.
+        await EntradasDelAsistente.ReconciliarAsync(_artefacto, _gate, cancellationToken);
 
         var tickets = await _ticketing.GetTicketsAsync(email, cancellationToken);
         var events = await ResolveEventsAsync(tickets, cancellationToken);

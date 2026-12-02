@@ -153,7 +153,7 @@ public sealed class RealtyVisitLedger
         foreach (var json in await _store.ListAsync(ResourceType, cancellationToken).ConfigureAwait(false))
         {
             var v = Leer(json);
-            if (v is not null && string.Equals(v.VisitorEmail, buscado, StringComparison.Ordinal))
+            if (v is not null && EsDe(v, buscado))
             {
                 visitas.Add(v);
             }
@@ -192,6 +192,17 @@ public sealed class RealtyVisitLedger
     /// </summary>
     private static string NormalizarCorreo(string? email)
         => string.IsNullOrWhiteSpace(email) ? string.Empty : email.Trim().ToLowerInvariant();
+
+    /// <summary>
+    /// Si la visita es de <paramref name="correo"/>: lo «mío» de Propiedades, en UN sitio (D-VERT-3.1b). Lo usan «Mis
+    /// visitas» (<see cref="ForVisitorAsync"/>) y la lectura genérica de pedidos. Sin correo, de nadie.
+    /// </summary>
+    public static bool EsDe(PersistedVisit visita, string? correo)
+    {
+        ArgumentNullException.ThrowIfNull(visita);
+        var buscado = NormalizarCorreo(correo);
+        return buscado.Length > 0 && string.Equals(visita.VisitorEmail, buscado, StringComparison.Ordinal);
+    }
 }
 
 /// <summary>

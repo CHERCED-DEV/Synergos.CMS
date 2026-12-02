@@ -95,8 +95,7 @@ public sealed class AcademyController : ControllerBase
     /// <summary>Exige sesión; devuelve el id server-trusted del alumno. 401 si es anónimo.</summary>
     private (IActionResult? denied, string studentId) RequireStudent()
     {
-        var email = _gate.CurrentMemberEmail;
-        if (!_gate.IsAuthenticated || string.IsNullOrWhiteSpace(email))
+        if (MatriculasDelEstudiante.Estudiante(_gate) is not { } email)
         {
             return (Unauthorized(new { error = "Se requiere iniciar sesión." }), string.Empty);
         }
@@ -371,11 +370,9 @@ public sealed class AcademyController : ControllerBase
         var (denied, student) = RequireStudent();
         if (denied is not null) { return denied; }
 
-        // Las matrículas de la puerta que se cerraron y el libro no tiene se anotan antes de leer, con techo.
-        if (_registro is not null && _gate.CurrentMemberKey is { } miembro)
-        {
-            await _registro.ReconciliarAsync(miembro, _gate.CurrentMemberDisplayName, student, cancellationToken);
-        }
+        // Las matrículas de la puerta que se cerraron y el libro no tiene se anotan antes de leer, con techo. La regla vive
+        // en MatriculasDelEstudiante (D-VERT-3.1b): la misma que usa la lectura genérica de pedidos.
+        await MatriculasDelEstudiante.ReconciliarAsync(_registro, _gate, student, cancellationToken);
 
         var enrollments = await _enrollments.GetEnrollmentsAsync(student, cancellationToken);
 

@@ -317,9 +317,24 @@ public sealed class EventTicketLedger
     public async Task<IReadOnlyList<EventTicket>> TicketsOfAsync(
         string holderEmail, CancellationToken cancellationToken = default)
     {
+        var compras = await ComprasDelTitularAsync(holderEmail, cancellationToken);
+        return compras
+            .SelectMany(o => o.Units.Select(u => Issue(o.EventId, u)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Lo «mío» de Eventos, en UN sitio (D-VERT-3.1b): las compras confirmadas, en el orden en que se hicieron, cada una
+    /// con SÓLO las entradas de las que <paramref name="holderEmail"/> es portador hoy —compradas o recibidas—. De aquí salen
+    /// «Mis entradas» (<see cref="TicketsOfAsync"/>) y la lectura genérica de pedidos: una entrada de otra persona no
+    /// aparece en ninguna de las dos.
+    /// </summary>
+    public async Task<IReadOnlyList<PersistedEventOrder>> ComprasDelTitularAsync(
+        string holderEmail, CancellationToken cancellationToken = default)
+    {
         if (string.IsNullOrWhiteSpace(holderEmail))
         {
-            return Array.Empty<EventTicket>();
+            return Array.Empty<PersistedEventOrder>();
         }
 
         var email = holderEmail.Trim();
@@ -327,10 +342,21 @@ public sealed class EventTicketLedger
         return all
             .Where(o => o.Status == EventOrderStatus.Confirmed)
             .OrderBy(o => o.CreatedAt)
-            .SelectMany(o => o.Units.Select(u => (o.EventId, Unit: u)))
-            .Where(x => string.Equals(x.Unit.HolderEmail, email, StringComparison.OrdinalIgnoreCase))
-            .Select(x => Issue(x.EventId, x.Unit))
+            .Select(o => DelTitular(o, email))
+            .Where(o => o.Units.Count > 0)
             .ToList();
+    }
+
+    /// <summary>La compra con sólo las entradas de las que <paramref name="holderEmail"/> es portador hoy.</summary>
+    public static PersistedEventOrder DelTitular(PersistedEventOrder order, string holderEmail)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        return order with
+        {
+            Units = order.Units
+                .Where(u => string.Equals(u.HolderEmail, holderEmail?.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList(),
+        };
     }
 
     /// <summary>
