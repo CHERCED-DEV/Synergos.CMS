@@ -793,13 +793,20 @@
           "tipo": "string",
           "opcional": false,
           "origen": "negocio"
+        },
+        {
+          "nombre": "stay",
+          "tipo": "string",
+          "opcional": true,
+          "origen": "contenido"
         }
       ],
       "ejemplo": {
         "culture": "es-CO",
-        "destinationLabel": "Hoteles SynergosLabs",
+        "destinationLabel": "Torre Bocagrande Beach Resort",
         "apiBase": "/api/booking",
-        "bookingPath": "directa"
+        "bookingPath": "directa",
+        "stay": "ctg-bocagrande"
       }
     },
     {

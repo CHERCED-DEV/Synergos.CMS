@@ -261,6 +261,45 @@ public sealed class BookingControllerTests
         Assert.Empty(body.Offers);
     }
 
+    /// <summary>El borde sobre la disponibilidad y el catálogo de estadías de demostración (D-006-H1).</summary>
+    private BookingController ConElCatalogo() => new(
+        new StubRoomAvailabilityProvider(),
+        new StubHotelBookingService(_reservations, _payments, _policy, _audit, () => _reloj.GetUtcNow(), Bogota),
+        _policy, _priceFormatter,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<BookingController>.Instance,
+        _reloj, Microsoft.Extensions.Options.Options.Create(new Synergos.CMS.Application.Configuration.ListadosSettings()),
+        new StubStayContentProvider());
+
+    private async Task<string[]> CodigosDe(string? estadia)
+    {
+        var body = Body<BookingController.SearchResponse>(await ConElCatalogo().Search(
+            new BookingController.SearchRequest(CheckIn, CheckOut, UnaHabitacion(), estadia), default));
+        return body.Offers.Select(o => o.RoomTypeCode).Distinct().ToArray();
+    }
+
+    [Fact] // filter: el sitio de un hotel sólo ofrece las habitaciones de su estadía (D-006-H1)
+    public async Task Search_con_stay_ofrece_solo_las_habitaciones_de_esa_estadia()
+    {
+        Assert.Equal(new[] { "STD", "DLX", "STE", "FAM" }, await CodigosDe("ctg-bocagrande"));
+        Assert.Equal(new[] { "GTS" }, await CodigosDe(" CTG-GETSEMANI "));
+        // Una estadía sin habitaciones no cae a «todas».
+        Assert.Empty(await CodigosDe("eje-salento"));
+    }
+
+    [Fact] // happy: sin stay, todas, como siempre
+    public async Task Search_sin_stay_ofrece_todas_las_habitaciones()
+        => Assert.Equal(new[] { "STD", "DLX", "STE", "FAM", "GTS", "CPR", "ZNT" }, await CodigosDe(null));
+
+    [Fact] // empty: un slug que no es una estadía —ni un código de habitación— es 404, no «todas»
+    public async Task Search_con_un_stay_que_no_existe_es_404()
+    {
+        foreach (var noEsUnaEstadia in new[] { "no-existe", "STD" })
+        {
+            Assert.IsType<NotFoundObjectResult>(await ConElCatalogo().Search(
+                new BookingController.SearchRequest(CheckIn, CheckOut, UnaHabitacion(), noEsUnaEstadia), default));
+        }
+    }
+
     [Fact]
     public async Task Search_sin_cuerpo_es_400_y_no_toca_disponibilidad()
     {

@@ -46,6 +46,9 @@ public sealed class BookingController : ControllerBase
     private readonly TimeProvider _reloj;
     private readonly TimeZoneInfo _zona;
 
+    /// <summary>El catálogo de estadías: de él salen las habitaciones de una estadía al buscar con <c>stay</c>.</summary>
+    private readonly IStayContentProvider? _stays;
+
     public BookingController(
         IRoomAvailabilityProvider availability,
         IHotelBookingService booking,
@@ -53,7 +56,8 @@ public sealed class BookingController : ControllerBase
         IPriceFormatter priceFormatter,
         ILogger<BookingController> logger,
         TimeProvider? reloj = null,
-        Microsoft.Extensions.Options.IOptions<ListadosSettings>? listados = null)
+        Microsoft.Extensions.Options.IOptions<ListadosSettings>? listados = null,
+        IStayContentProvider? stays = null)
     {
         _availability = availability;
         _booking = booking;
@@ -62,6 +66,7 @@ public sealed class BookingController : ControllerBase
         _logger = logger;
         _reloj = reloj ?? TimeProvider.System;
         _zona = listados?.Value.Zona() ?? TimeZoneInfo.Utc;
+        _stays = stays;
     }
 
     // ── 1. Search ──────────────────────────────────────────────────
@@ -98,6 +103,20 @@ public sealed class BookingController : ControllerBase
         catch (ArgumentException ex)
         {
             return BadRequest(new { error = ex.Motivo() });
+        }
+
+        // Sólo las habitaciones de esa estadía (D-006-H1): lo decide el servidor con los códigos que declara su ficha en el
+        // catálogo, no la pantalla. Un slug que no es una estadía no cae a «todas».
+        if (!string.IsNullOrWhiteSpace(request.Stay))
+        {
+            var slug = request.Stay.Trim();
+            var stay = _stays is null ? null : await _stays.GetStayAsync(slug, cancellationToken);
+            if (stay is null || !string.Equals(stay.StayId, slug, StringComparison.OrdinalIgnoreCase))
+            {
+                return NotFound(new { error = "Estadía no encontrada." });
+            }
+            var suyas = new HashSet<string>(stay.RoomTypeCodes, StringComparer.OrdinalIgnoreCase);
+            offers = offers.Where(o => suyas.Contains(o.RoomTypeCode)).ToList();
         }
 
         // «Hoy» en el SITIO: la política cuenta días hasta el check-in del hotel; en UTC, desde las
@@ -439,10 +458,15 @@ public sealed class BookingController : ControllerBase
     public sealed record RoomOccupancyRequest(int Adults, IReadOnlyList<int>? ChildAges);
 
     /// <summary>POST /api/booking/search — rango + ocupación por habitación.</summary>
+    /// <param name="Stay">
+    /// La estadía del catálogo cuyas habitaciones se buscan (su slug, D-006-H1): el sitio de un hotel sólo ofrece las suyas.
+    /// Sin ella, todas, como siempre.
+    /// </param>
     public sealed record SearchRequest(
         DateOnly CheckIn,
         DateOnly CheckOut,
-        IReadOnlyList<RoomOccupancyRequest>? Rooms);
+        IReadOnlyList<RoomOccupancyRequest>? Rooms,
+        string? Stay = null);
 
     /// <summary>POST /api/booking/hold — oferta elegida + datos del huésped.</summary>
     /// <remarks>
