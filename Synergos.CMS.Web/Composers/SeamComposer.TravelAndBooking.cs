@@ -178,6 +178,13 @@ public sealed partial class SeamComposer
                 ? new CatalogStayContentProvider(sp.GetRequiredService<ICatalogSource<StayDetail>>())
                 : new StubStayContentProvider());
 
+        // D-VERT-3, tanda 1 — los alojamientos en las lecturas genéricas (api/lecturas/viajes/…), de donde los saca la app:
+        // la fuente de contenido con `cms`, y la muestra del stub con `demo` (el stub también la lista como fuente).
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEstadias.Lectura(
+            sp.GetRequiredService<IStayContentProvider>() as ICatalogSource<StayDetail>
+                ?? sp.GetRequiredService<ICatalogSource<StayDetail>>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue));
+
         // Mapa de asientos (ADR 0127) — proveedor EXÓGENO. El CMS configura QUÉ mapa se
         // muestra y cómo se ve; el inventario de butacas —cuáles existen, cuáles están libres,
         // a qué precio— lo publica quien lo conoce. Autorar butacas en un backoffice no es un
