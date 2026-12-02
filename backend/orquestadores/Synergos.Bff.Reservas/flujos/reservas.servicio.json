@@ -77,6 +77,7 @@
       "lee": ["cliente", "contacto", "total"],
       "llave": "avisar",
       "plantilla": "reservas.servicio.confirmada",
+      "valores": ["ventana"],
       "al_fallar": "seguir"
     },
     "momento": {
