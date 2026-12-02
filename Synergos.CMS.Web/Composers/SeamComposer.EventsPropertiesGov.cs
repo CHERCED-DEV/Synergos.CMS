@@ -260,6 +260,13 @@ public sealed partial class SeamComposer
                     sp.GetRequiredService<IJsonEntityStore>())
                 : new StubPropertyCatalogProvider());
 
+        // D-VERT-3.1b, tanda 3 — las visitas en las lecturas genéricas de pedidos (api/lecturas/propiedades/pedidos): del
+        // registro de visitas, con su regla de dueño (RealtyVisitLedger.EsDe), la misma de «Mis visitas».
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDePedidos>(sp => new Synergos.CMS.Web.Services.Lecturas.LecturaDePedidosDePropiedades(
+            sp.GetRequiredService<RealtyVisitLedger>(),
+            sp.GetRequiredService<IPropertyCatalogProvider>(),
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // D-VERT-3, tanda 1 — los inmuebles en las lecturas genéricas (api/lecturas/propiedades/…), sobre la fachada del
         // buscador: con lo que publicó el agente encima del contenido.
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDePropiedades.Lectura(
