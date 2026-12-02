@@ -118,6 +118,12 @@ public sealed class BookingController : ControllerBase
             var suyas = new HashSet<string>(stay.RoomTypeCodes, StringComparer.OrdinalIgnoreCase);
             offers = offers.Where(o => suyas.Contains(o.RoomTypeCode)).ToList();
         }
+        else if (_stays is not null)
+        {
+            // Sin estadía, todas las que tienen una (D-REL-2): una habitación que ninguna estadía declara —el código que
+            // llega antes que su contenido— no se ofrece. Se degrada por AUSENCIA.
+            offers = await ConEstadiaAsync(_stays, offers, cancellationToken);
+        }
 
         // «Hoy» en el SITIO: la política cuenta días hasta el check-in del hotel; en UTC, desde las
         // siete de la noche en Bogotá, la tarjeta anunciaba «tardía» una cancelación aún gratuita.
@@ -151,6 +157,34 @@ public sealed class BookingController : ControllerBase
             CheckIn: request.CheckIn,
             CheckOut: request.CheckOut,
             Offers: results));
+    }
+
+    /// <summary>
+    /// La estadía que declara cada código de habitación de <paramref name="offers"/>, resuelta una vez por código. Un código
+    /// que ninguna estadía declara queda sin entrada: es una habitación sin contenido (D-REL-2). La búsqueda de Viajes usa
+    /// lo mismo.
+    /// </summary>
+    internal static async Task<Dictionary<string, StayDetail>> EstadiasPorCodigoAsync(
+        IStayContentProvider stays, IEnumerable<RoomOffer> offers, CancellationToken cancellationToken)
+    {
+        var porCodigo = new Dictionary<string, StayDetail>(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in offers.Select(o => o.RoomTypeCode).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            // El proveedor busca primero por id de estadía: se acepta sólo la que de verdad declara el código.
+            if (await stays.GetStayAsync(code, cancellationToken) is { } stay
+                && stay.RoomTypeCodes.Contains(code, StringComparer.OrdinalIgnoreCase))
+            {
+                porCodigo[code] = stay;
+            }
+        }
+        return porCodigo;
+    }
+
+    private static async Task<IReadOnlyList<RoomOffer>> ConEstadiaAsync(
+        IStayContentProvider stays, IReadOnlyList<RoomOffer> offers, CancellationToken cancellationToken)
+    {
+        var porCodigo = await EstadiasPorCodigoAsync(stays, offers, cancellationToken);
+        return offers.Where(o => porCodigo.ContainsKey(o.RoomTypeCode)).ToList();
     }
 
     /// <summary>

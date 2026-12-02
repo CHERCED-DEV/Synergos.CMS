@@ -262,17 +262,17 @@ public sealed class BookingControllerTests
     }
 
     /// <summary>El borde sobre la disponibilidad y el catálogo de estadías de demostración (D-006-H1).</summary>
-    private BookingController ConElCatalogo() => new(
+    private BookingController ConElCatalogo(IStayContentProvider? estadias = null) => new(
         new StubRoomAvailabilityProvider(),
         new StubHotelBookingService(_reservations, _payments, _policy, _audit, () => _reloj.GetUtcNow(), Bogota),
         _policy, _priceFormatter,
         Microsoft.Extensions.Logging.Abstractions.NullLogger<BookingController>.Instance,
         _reloj, Microsoft.Extensions.Options.Options.Create(new Synergos.CMS.Application.Configuration.ListadosSettings()),
-        new StubStayContentProvider());
+        estadias ?? new StubStayContentProvider());
 
-    private async Task<string[]> CodigosDe(string? estadia)
+    private async Task<string[]> CodigosDe(string? estadia, IStayContentProvider? estadias = null)
     {
-        var body = Body<BookingController.SearchResponse>(await ConElCatalogo().Search(
+        var body = Body<BookingController.SearchResponse>(await ConElCatalogo(estadias).Search(
             new BookingController.SearchRequest(CheckIn, CheckOut, UnaHabitacion(), estadia), default));
         return body.Offers.Select(o => o.RoomTypeCode).Distinct().ToArray();
     }
@@ -289,6 +289,10 @@ public sealed class BookingControllerTests
     [Fact] // happy: sin stay, todas, como siempre
     public async Task Search_sin_stay_ofrece_todas_las_habitaciones()
         => Assert.Equal(new[] { "STD", "DLX", "STE", "FAM", "GTS", "CPR", "ZNT" }, await CodigosDe(null));
+
+    [Fact] // filter: una habitación que ninguna estadía declara —el código que llega antes que su contenido— no se ofrece (D-REL-2)
+    public async Task Search_sin_stay_no_ofrece_una_habitacion_que_ninguna_estadia_declara()
+        => Assert.Equal(new[] { "STD", "DLX", "STE", "FAM" }, await CodigosDe(null, new EstadiasAntesDelLote()));
 
     [Fact] // empty: un slug que no es una estadía —ni un código de habitación— es 404, no «todas»
     public async Task Search_con_un_stay_que_no_existe_es_404()
