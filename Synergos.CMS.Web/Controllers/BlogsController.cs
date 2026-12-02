@@ -762,7 +762,9 @@ public sealed class BlogsController : ControllerBase
             DisplayName: cara.Nombre,
             AvatarUrl: null,
             Verified: false,
-            ActorKey: cara.Llave);
+            ActorKey: cara.Llave,
+            // Un miembro tiene perfil en la red por su cara pública (D-VERT-2.4c).
+            HasProfile: true);
     }
 
     /// <summary>El autor de un item tal como sale.</summary>
@@ -776,6 +778,32 @@ public sealed class BlogsController : ControllerBase
                 AvatarUrl: ImagenesDeBlogs.Avatar(autor.AvatarUrl),
                 Verified: autor.Verified,
                 ActorKey: autor.Id);
+
+    /// <summary>Lo que ya se sabe, en esta petición, de si un alias tiene perfil en la red.</summary>
+    private readonly Dictionary<string, bool> _conPerfil = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// El autor de una publicación, diciendo si tiene perfil en la red: la tarjeta enlaza su perfil, y el de un instructor
+    /// que firma una lección no existe (D-VERT-2.4c). Un miembro lo tiene siempre; los demás, si la red los conoce por su
+    /// alias, que es lo mismo que mira <see cref="Profile"/> para no contestar 404.
+    /// </summary>
+    private async Task<AuthorDto> ConSuPerfilAsync(ContentAuthor autor, CancellationToken cancellationToken)
+    {
+        var publico = Publico(autor);
+        if (CaraPublica.EsCorreo(autor.Id))
+        {
+            return publico;
+        }
+
+        if (!_conPerfil.TryGetValue(publico.Handle ?? string.Empty, out var tiene))
+        {
+            tiene = !string.IsNullOrWhiteSpace(publico.Handle)
+                && await _profiles.GetByHandleAsync(publico.Handle, cancellationToken) is not null;
+            _conPerfil[publico.Handle ?? string.Empty] = tiene;
+        }
+
+        return publico with { HasProfile = tiene };
+    }
 
     /// <summary>Una persona por su id interno: un miembro por su cara pública; si no, su perfil de la demo.</summary>
     private async Task<AuthorDto> PublicoPorIdAsync(string actorId, CancellationToken cancellationToken)
@@ -830,7 +858,7 @@ public sealed class BlogsController : ControllerBase
             Id: item.Id,
             Kind: item.Kind,
             ObjectKind: MapObjectKind(item.Kind),
-            Author: Publico(item.Author),
+            Author: await ConSuPerfilAsync(item.Author, cancellationToken),
             Body: item.Body,
             // La foto al ancho de la tarjeta, la misma URL que el respaldo SSR: tras hidratar no se vuelve a pedir
             // (012-blogs-social). El item guarda la original: su URL entra en la huella del stream.
@@ -1323,7 +1351,10 @@ public sealed class BlogsController : ControllerBase
         int PostsCount = 0,
         // Contrato UI (header de perfil): un autor del CMS tiene perfil y se le sigue, pero no recibe mensajes
         // directos (012-blogs-social, vuelta de valor).
-        bool Editorial = false);
+        bool Editorial = false,
+        // Contrato UI (tarjeta de una publicación): si quien firma tiene perfil en la red. La tarjeta lo enlaza, y el
+        // instructor que firma una lección no tiene ninguno (D-VERT-2.4c). Nulo donde no se mira.
+        bool? HasProfile = null);
 
     public sealed record ReactionsDto(
         int Total,
