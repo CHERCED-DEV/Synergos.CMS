@@ -175,8 +175,7 @@ public sealed partial class SeamComposer
                 ComentariosDelHilo(sp.GetRequiredService<ICommentReader>())),
             sp.GetRequiredService<IReactionService>(),
             sp.GetRequiredService<IMemberAccessGate>()));
-        services.AddTransient<ILecturaDeColecciones>(sp => new LecturaDeColeccionesDelVertical(
-            CatalogoDeBlogs.Vertical,
+        services.AddTransient<ILecturaDeColecciones>(sp => new LecturaDeColeccionesDeBlogs(
             sp.GetRequiredService<IUserCollection>(),
             sp.GetServices<ILecturaDelCatalogo>()));
         services.AddTransient<IContextoDeMensajes, ContextoDeMensajesDeBlogs>();
