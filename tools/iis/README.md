@@ -63,8 +63,27 @@ Los pasos de `Synergos-Publicar.cmd`:
 2. arma el plan;
 3. compila en Release;
 4. despliega cada pieza tras un `app_offline.htm`, que la apaga y suelta sus ficheros;
-5. espera su `/health`;
-6. corre `provisionar.sh` (plantillas, recursos, precios y procesos).
+5. si publicó el CMS, corre el import de uSync del despliegue (`importar.ps1`), el gemelo de `tools/importar-schema.sh`.
+   Trae el esquema y sólo lo nuevo del contenido (`CreateOnly`), igual que el servidor con su base adoptada;
+6. espera su `/health`;
+7. corre `provisionar.sh` (plantillas, recursos, precios y procesos).
+
+## El contenido de nodos que ya existen (D-REL-2)
+
+El import del despliegue no pisa un nodo que ya existe. Para cambiarlo hay un lote: una carpeta con sus `.config` en
+su árbol de uSync (`Content\…`, `ContentTypes\…`). Primero se ensaya y después se aplica:
+
+```powershell
+powershell -File tools\iis\importar.ps1 -Lote <carpeta> -Ensayo
+powershell -File tools\iis\importar.ps1 -Lote <carpeta>
+```
+
+- **El ensayo** corre sobre una copia del sitio y de su base (`C:\synergos-iis\ensayo`). El sitio real sigue arriba. Con
+  `-Conservar`, la copia queda para compararla.
+- **El real** apaga el sitio con `app_offline`, guarda la base en `datos\respaldos\antes-de-<lote>-<fecha>`, importa y
+  lo vuelve a encender.
+
+Los dos dicen cuántos ítems procesó, si hubo `[ERR]` y los avisos. Los medios sólo entran con `-ConMedios`.
 
 ## Cómo se arma la configuración
 
