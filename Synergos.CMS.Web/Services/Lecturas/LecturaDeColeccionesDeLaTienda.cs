@@ -10,11 +10,18 @@ namespace Synergos.CMS.Web.Services.Lecturas;
 /// interina, los leía de otra fuente (<see cref="IShopQuery"/>). Es la colección genérica con la clave de la tienda
 /// (012-blogs-social, I4).
 /// </summary>
+/// <remarks>
+/// Sólo lee la suya, <see cref="Deseos"/> (D-VERT-3.1b): las colecciones se nombran sin vertical y una lectura no mezcla
+/// verticales. Las listas con nombre propio de la tienda siguen por <c>api/shop/wishlist?collection=</c>.
+/// </remarks>
 public sealed class LecturaDeColeccionesDeLaTienda : LecturaDeColeccionesDelVertical
 {
+    /// <summary>La lista de deseos: la colección que escribe la tienda por defecto y la que lee esta lectura.</summary>
+    public const string Deseos = "wishlist";
+
     /// <summary>Sobre las colecciones del miembro y el catálogo de la tienda.</summary>
     public LecturaDeColeccionesDeLaTienda(IUserCollection colecciones, IEnumerable<ILecturaDelCatalogo> catalogos)
-        : base(CatalogoDeLaTienda.Vertical, colecciones, catalogos)
+        : base(CatalogoDeLaTienda.Vertical, colecciones, catalogos, [Deseos])
     {
     }
 }
