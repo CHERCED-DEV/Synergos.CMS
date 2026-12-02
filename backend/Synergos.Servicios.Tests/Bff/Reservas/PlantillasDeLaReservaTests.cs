@@ -33,10 +33,10 @@ public sealed class PlantillasDeLaReservaTests
     }
 
     [Theory]
-    [InlineData("reservas.servicio.json", "avisar", true)]
-    [InlineData("reservas.servicio.json", "recordar", false)]
-    [InlineData("reservas.cancelacion.json", "avisar", true)]
-    public void La_plantilla_usa_justo_los_valores_que_manda_el_paso(string definicion, string id, bool conTotal)
+    [InlineData("reservas.servicio.json", "avisar", true, true)]
+    [InlineData("reservas.servicio.json", "recordar", false, true)]
+    [InlineData("reservas.cancelacion.json", "avisar", true, false)]
+    public void La_plantilla_usa_justo_los_valores_que_manda_el_paso(string definicion, string id, bool conTotal, bool conEnlace)
     {
         var paso = Paso(definicion, id);
         var plantilla = LaAprovisionada(paso.Plantilla!);
@@ -45,6 +45,12 @@ public sealed class PlantillasDeLaReservaTests
                 conTotal ? Money.Of(140_000m, "COP") : null),
             StringComparer.Ordinal);
         foreach (var nombre in paso.Valores ?? []) valores[nombre] = $"<{nombre}>";
+        // Al abrir (la cancelación, NN-27) la puerta no tiene con qué armar el enlace (G-15): llega vacío y la plantilla no lo usa.
+        if (!conEnlace)
+        {
+            valores.Remove("enlace");
+            Assert.DoesNotContain("{enlace}", plantilla.Subject + plantilla.Body, StringComparison.Ordinal);
+        }
 
         var relleno = NotificationRules.Fill(plantilla, valores);
 
