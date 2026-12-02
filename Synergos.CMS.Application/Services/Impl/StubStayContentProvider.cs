@@ -55,7 +55,7 @@ public sealed class StubStayContentProvider : IStayContentProvider, ICatalogSour
             },
             Geo: new StayGeo(10.4224, -75.5468),
             Reviews: SinOpiniones,
-            RoomTypeCodes: new[] { "STD" }),
+            RoomTypeCodes: new[] { "GTS" }),
 
         new StayDetail(
             StayId: "ctg-bocagrande",
@@ -78,7 +78,7 @@ public sealed class StubStayContentProvider : IStayContentProvider, ICatalogSour
             },
             Geo: new StayGeo(10.3997, -75.5567),
             Reviews: SinOpiniones,
-            RoomTypeCodes: new[] { "FAM" }),
+            RoomTypeCodes: new[] { "STD", "DLX", "STE", "FAM" }),
 
         new StayDetail(
             StayId: "med-provenza",
@@ -101,7 +101,7 @@ public sealed class StubStayContentProvider : IStayContentProvider, ICatalogSour
             },
             Geo: new StayGeo(6.2088, -75.5673),
             Reviews: SinOpiniones,
-            RoomTypeCodes: new[] { "DLX" }),
+            RoomTypeCodes: new[] { "CPR" }),
 
         new StayDetail(
             StayId: "bog-zonat",
@@ -124,7 +124,7 @@ public sealed class StubStayContentProvider : IStayContentProvider, ICatalogSour
             },
             Geo: new StayGeo(4.6669, -74.0536),
             Reviews: SinOpiniones,
-            RoomTypeCodes: new[] { "STE" }),
+            RoomTypeCodes: new[] { "ZNT" }),
 
         new StayDetail(
             StayId: "eje-salento",

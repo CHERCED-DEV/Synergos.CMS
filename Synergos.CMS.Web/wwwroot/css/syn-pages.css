@@ -1702,3 +1702,123 @@ html:has(.syn-launcher) { overflow-x: clip; }
   margin-top: auto;
   padding-top: var(--syn-space-2);
 }
+
+/* ============================================================
+   Ficha de la estadía (elementCompStayDetail, 006-viajes-hoteles D-006-H1)
+   ============================================================
+   UNA estadía del catálogo, leída del stayListing que eligió el editor:
+   la galería, lo que cuenta el hotelero y sus datos al lado. */
+.syn-stay-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-lg);
+}
+
+.syn-stay-detail__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2);
+}
+
+.syn-stay-detail__place {
+  margin: 0;
+}
+
+.syn-stay-detail__title {
+  font-size: var(--syn-font-size-2xl);
+  font-weight: var(--syn-font-weight-bold);
+  letter-spacing: var(--syn-letter-spacing-tight);
+  line-height: var(--syn-line-height-snug);
+  color: var(--syn-color-text-primary);
+  margin: 0;
+}
+
+.syn-stay-detail__subtitle {
+  color: var(--syn-color-text-secondary);
+  margin: 0;
+}
+
+.syn-stay-detail__gallery {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--syn-space-2);
+}
+
+.syn-stay-detail__photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--syn-radius-lg);
+}
+
+.syn-stay-detail__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--syn-space-lg);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .syn-stay-detail__body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.syn-stay-detail__about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-lg);
+}
+
+.syn-stay-detail__description {
+  margin: 0;
+}
+
+.syn-stay-detail__amenities {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--syn-space-2);
+}
+
+.syn-stay-detail__facts {
+  gap: var(--syn-space-4);
+  padding: var(--syn-space-lg);
+}
+
+.syn-stay-detail__address {
+  color: var(--syn-color-text-secondary);
+  margin: 0;
+}
+
+.syn-stay-detail__specs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2);
+  margin: 0;
+}
+
+.syn-stay-detail__spec {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--syn-space-4);
+  padding-bottom: var(--syn-space-2);
+  border-bottom: 1px solid var(--syn-color-border-subtle);
+}
+
+.syn-stay-detail__spec dt {
+  color: var(--syn-color-text-secondary);
+}
+
+.syn-stay-detail__spec dd {
+  margin: 0;
+  font-weight: var(--syn-font-weight-semibold);
+  color: var(--syn-color-text-primary);
+  text-align: end;
+}

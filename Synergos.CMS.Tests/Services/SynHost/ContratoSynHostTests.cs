@@ -109,6 +109,9 @@ public sealed class ContratoSynHostTests
             ["booking-wizard"] = new (string, object?)[]
             {
                 ("destinationLabel", "Hoteles SynergosLabs"),
+                // La estadía del catálogo (D-006-H1): su nombre gana sobre la etiqueta y su slug limita la búsqueda.
+                ("estadia", ElementoFalso.Ficha(Guid.Parse("8f2c4d6e-1a3b-4c5d-9e7f-0a1b2c3d4e5f"), "Torre Bocagrande Beach Resort",
+                    ("staySlug", "ctg-bocagrande"), ("stayName", "Torre Bocagrande Beach Resort"))),
             },
             // Nada del editor: la API es de negocio y el paciente lo resuelve el servidor desde la
             // sesión (#197).

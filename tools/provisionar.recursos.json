@@ -144,6 +144,93 @@
     "timeZoneId": "America/Bogota"
   },
   {
+    "_": "Viajes (D-006-H1, 2026-12): las habitaciones propias de Getsemaní (GTS), Ciprés (CPR) y Zona T (ZNT). Hasta aquí compartían STD, DLX y STE con el resort que es el sitio de Hoteles; ahora cada código es de una sola estadía. El mismo precio y el mismo cupo de antes: FLEX la tarifa base, NREF el 90 %."
+  },
+  {
+    "tipo": "recurso",
+    "subjectKind": "viajes.producto",
+    "subjectId": "GTS/GTS-FLEX",
+    "capacity": 6,
+    "timeZoneId": "America/Bogota"
+  },
+  {
+    "tipo": "precio",
+    "subjectKind": "viajes.tarifa-noche",
+    "subjectId": "GTS/GTS-FLEX",
+    "amount": 220000,
+    "currency": "COP"
+  },
+  {
+    "tipo": "recurso",
+    "subjectKind": "viajes.producto",
+    "subjectId": "GTS/GTS-NREF",
+    "capacity": 6,
+    "timeZoneId": "America/Bogota"
+  },
+  {
+    "tipo": "precio",
+    "subjectKind": "viajes.tarifa-noche",
+    "subjectId": "GTS/GTS-NREF",
+    "amount": 198000,
+    "currency": "COP"
+  },
+  {
+    "tipo": "recurso",
+    "subjectKind": "viajes.producto",
+    "subjectId": "CPR/CPR-FLEX",
+    "capacity": 4,
+    "timeZoneId": "America/Bogota"
+  },
+  {
+    "tipo": "precio",
+    "subjectKind": "viajes.tarifa-noche",
+    "subjectId": "CPR/CPR-FLEX",
+    "amount": 320000,
+    "currency": "COP"
+  },
+  {
+    "tipo": "recurso",
+    "subjectKind": "viajes.producto",
+    "subjectId": "CPR/CPR-NREF",
+    "capacity": 4,
+    "timeZoneId": "America/Bogota"
+  },
+  {
+    "tipo": "precio",
+    "subjectKind": "viajes.tarifa-noche",
+    "subjectId": "CPR/CPR-NREF",
+    "amount": 288000,
+    "currency": "COP"
+  },
+  {
+    "tipo": "recurso",
+    "subjectKind": "viajes.producto",
+    "subjectId": "ZNT/ZNT-FLEX",
+    "capacity": 2,
+    "timeZoneId": "America/Bogota"
+  },
+  {
+    "tipo": "precio",
+    "subjectKind": "viajes.tarifa-noche",
+    "subjectId": "ZNT/ZNT-FLEX",
+    "amount": 480000,
+    "currency": "COP"
+  },
+  {
+    "tipo": "recurso",
+    "subjectKind": "viajes.producto",
+    "subjectId": "ZNT/ZNT-NREF",
+    "capacity": 2,
+    "timeZoneId": "America/Bogota"
+  },
+  {
+    "tipo": "precio",
+    "subjectKind": "viajes.tarifa-noche",
+    "subjectId": "ZNT/ZNT-NREF",
+    "amount": 432000,
+    "currency": "COP"
+  },
+  {
     "tipo": "precio",
     "subjectKind": "viajes.tarifa-noche",
     "subjectId": "FAM/FAM-NREF",
