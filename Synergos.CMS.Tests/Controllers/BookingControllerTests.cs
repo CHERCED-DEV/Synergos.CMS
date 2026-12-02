@@ -48,8 +48,14 @@ public sealed class BookingControllerTests
     private const decimal Total = 1_320_000m;
     private const decimal Penalidad = 220_000m;
 
-    private static readonly DateOnly CheckIn = new(2026, 9, 10);
-    private static readonly DateOnly CheckOut = new(2026, 9, 13);
+    // Relativas a hoy: con la estadía en el pasado, cancelar sería 409 (D-006-H2) y la prueba vencería sola un día.
+    private static readonly DateOnly CheckIn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(60);
+    private static readonly DateOnly CheckOut = CheckIn.AddDays(3);
+
+    // La llave de «Mi reserva» (D-006-H2): leer y cancelar la piden.
+    private static readonly HmacLlaveDeLaReserva Llaves = new("llave-de-prueba-de-las-reservas"u8.ToArray());
+
+    private static string LlaveDe(string reservationId) => Llaves.Firmar(reservationId);
 
     private readonly IRoomAvailabilityProvider _availability = Substitute.For<IRoomAvailabilityProvider>();
     private readonly IReservationService _reservations = Substitute.For<IReservationService>();
@@ -138,7 +144,8 @@ public sealed class BookingControllerTests
         new StubHotelBookingService(_reservations, _payments, _policy, _audit, () => _reloj.GetUtcNow(), Bogota),
         _policy, _priceFormatter,
         Microsoft.Extensions.Logging.Abstractions.NullLogger<BookingController>.Instance,
-        _reloj, Microsoft.Extensions.Options.Options.Create(new Synergos.CMS.Application.Configuration.ListadosSettings()));
+        _reloj, Microsoft.Extensions.Options.Options.Create(new Synergos.CMS.Application.Configuration.ListadosSettings()),
+        llaves: Llaves);
 
     /// <summary>El reloj del motor y del controlador: el del sistema, salvo en los tests del borde del día.</summary>
     private TimeProvider _reloj = TimeProvider.System;
@@ -268,7 +275,8 @@ public sealed class BookingControllerTests
         _policy, _priceFormatter,
         Microsoft.Extensions.Logging.Abstractions.NullLogger<BookingController>.Instance,
         _reloj, Microsoft.Extensions.Options.Options.Create(new Synergos.CMS.Application.Configuration.ListadosSettings()),
-        estadias ?? new StubStayContentProvider());
+        estadias ?? new StubStayContentProvider(),
+        Llaves);
 
     private async Task<string[]> CodigosDe(string? estadia, IStayContentProvider? estadias = null)
     {
@@ -463,7 +471,7 @@ public sealed class BookingControllerTests
         // La lectura posterior es la que ve el huésped en su voucher: si el motor no
         // guardó la confirmación, aquí seguiría diciendo "Held" con el cobro hecho.
         var leida = Body<BookingController.ReservationResponse>(
-            await sut.Get(apartada.ReservationId, default));
+            await sut.Get(apartada.ReservationId, LlaveDe(apartada.ReservationId), default));
         Assert.Equal(nameof(ReservationStatus.Confirmed), leida.Status);
         Assert.Equal(SesionPago, leida.PaymentSessionId);
 
@@ -618,7 +626,7 @@ public sealed class BookingControllerTests
         ReservaPagada();
 
         var body = Body<BookingController.CancelResponse>(
-            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default));
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
 
         // El assert que importa: la LLAMADA al motor de pago. El cuerpo de la respuesta
         // salía idéntico cuando el reembolso era una cifra decorativa que nadie ejecutaba.
@@ -637,7 +645,7 @@ public sealed class BookingControllerTests
         _policy.Evaluate(Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>())
             .Returns(new CancellationOutcome(true, 0m, "Cancelación gratuita."));
 
-        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default);
+        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
 
         await _payments.Received(1).RefundAsync(SesionPago, Total, Arg.Any<CancellationToken>());
     }
@@ -656,7 +664,7 @@ public sealed class BookingControllerTests
         ReservaPagada();
         _reloj = new RelojFijo(CercaDeMedianocheUtc);
 
-        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default);
+        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
 
         _policy.Received(1).Evaluate(Tarifa, CheckIn, new DateOnly(2026, 10, 2));
     }
@@ -685,7 +693,7 @@ public sealed class BookingControllerTests
             .Returns(new CancellationOutcome(false, Penalidad, "Tarifa no reembolsable."));
 
         var body = Body<BookingController.CancelResponse>(
-            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default));
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
 
         await _payments.DidNotReceive().RefundAsync(Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>());
         Assert.False(body.Refundable);
@@ -701,7 +709,7 @@ public sealed class BookingControllerTests
             .Returns(new CancellationOutcome(true, Total, "Cancelación fuera de plazo."));
 
         var body = Body<BookingController.CancelResponse>(
-            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default));
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
 
         await _payments.DidNotReceive().RefundAsync(Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>());
         Assert.Null(body.RefundStatus);
@@ -713,7 +721,7 @@ public sealed class BookingControllerTests
         ReservaApartadaSinPagar();
 
         var body = Body<BookingController.CancelResponse>(
-            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default));
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
 
         await _reservations.Received(1).CancelAsync(ReservaId, Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _payments.DidNotReceive().RefundAsync(Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>());
@@ -729,7 +737,7 @@ public sealed class BookingControllerTests
             .Returns(new PaymentOutcome(SesionPago, PaymentStatus.Failed, 0m, "El PSP rechazó el reembolso."));
 
         var body = Body<BookingController.CancelResponse>(
-            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default));
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
 
         // RefundStatus es el ÚNICO campo que distingue "te devolvimos" de "lo intentamos":
         // si dijera Refunded (o se quedara en null, que significa "no había nada que
@@ -754,8 +762,8 @@ public sealed class BookingControllerTests
         ReservaPagada();
         var sut = BuildSut();
 
-        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default);
-        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default);
+        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
+        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
 
         await _payments.Received(1).RefundAsync(SesionPago, Total - Penalidad, Arg.Any<CancellationToken>());
     }
@@ -771,9 +779,9 @@ public sealed class BookingControllerTests
         ReservaPagada();
         var sut = BuildSut();
 
-        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default);
+        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
         var segunda = Body<BookingController.CancelResponse>(
-            await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default));
+            await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
 
         Assert.Equal(nameof(ReservationStatus.Cancelled), segunda.Status);
         Assert.Null(segunda.RefundStatus);
@@ -786,8 +794,8 @@ public sealed class BookingControllerTests
         ReservaPagada();
         var sut = BuildSut();
 
-        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default);
-        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default);
+        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
+        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
 
         await _reservations.Received(1).CancelAsync(
             ReservaId, Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -802,7 +810,7 @@ public sealed class BookingControllerTests
         // correo de confirmación. Auditarlo no rompe la compra de invitado.
         ReservaPagada();
 
-        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, "cambio de planes"), default);
+        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, "cambio de planes", LlaveDe(ReservaId)), default);
 
         await _audit.Received(1).WriteAsync(
             Arg.Is<AuditEvent>(e =>
@@ -822,7 +830,7 @@ public sealed class BookingControllerTests
             .Returns<Task>(_ => throw new IOException("disco lleno"));
 
         var body = Body<BookingController.CancelResponse>(
-            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default));
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
 
         Assert.Equal(nameof(ReservationStatus.Cancelled), body.Status);
         await _payments.Received(1).RefundAsync(SesionPago, Total - Penalidad, Arg.Any<CancellationToken>());
@@ -836,8 +844,8 @@ public sealed class BookingControllerTests
         ReservaPagada();
         var sut = BuildSut();
 
-        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default);
-        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null), default);
+        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
+        await sut.Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default);
 
         await _audit.Received(1).WriteAsync(Arg.Any<AuditEvent>(), Arg.Any<CancellationToken>());
     }
@@ -845,23 +853,55 @@ public sealed class BookingControllerTests
     [Fact]
     public async Task Cancel_de_una_reserva_inexistente_es_404_y_no_reembolsa()
     {
-        var result = await BuildSut().Cancel(new BookingController.CancelRequest("resv_fantasma", null), default);
+        var result = await BuildSut().Cancel(new BookingController.CancelRequest("resv_fantasma", null, LlaveDe("resv_fantasma")), default);
 
         Assert.IsType<NotFoundObjectResult>(result);
         await _reservations.DidNotReceive().CancelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _payments.DidNotReceive().RefundAsync(Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>());
     }
 
-    [Theory]
+    [Fact]
+    public async Task Cancel_sin_cuerpo_es_400_y_no_consulta_el_motor()
+    {
+        Assert.IsType<BadRequestObjectResult>(await BuildSut().Cancel(null, default));
+        await _reservations.DidNotReceive().GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory] // D-006-H2: sin la llave de ESA reserva, 404 —no 403— y no se toca el motor ni el reembolso
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("   ")]
-    public async Task Cancel_sin_reservationId_es_400_y_no_consulta_el_motor(string? id)
+    [InlineData(ReservaId)]
+    [InlineData("RSV-resv_deadbeefdeadbeefdeadbeefdeadbeef.00")]
+    public async Task Cancel_sin_la_llave_de_la_reserva_es_404_y_no_mueve_nada(string? llave)
     {
-        var request = id is null ? null : new BookingController.CancelRequest(id, null);
+        ReservaPagada();
 
-        Assert.IsType<BadRequestObjectResult>(await BuildSut().Cancel(request, default));
-        await _reservations.DidNotReceive().GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        Assert.IsType<NotFoundObjectResult>(
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, llave), default));
+        await _reservations.DidNotReceive().CancelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _payments.DidNotReceive().RefundAsync(Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact] // D-006-H2: el id del cuerpo no decide; si no es el de la llave, 404
+    public async Task Cancel_con_la_llave_de_otra_reserva_es_404()
+    {
+        ReservaPagada();
+
+        Assert.IsType<NotFoundObjectResult>(await BuildSut().Cancel(
+            new BookingController.CancelRequest(ReservaId, null, LlaveDe("resv_otra")), default));
+        await _reservations.DidNotReceive().CancelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact] // D-006-H2: después del check-out, consultar sigue y cancelar no
+    public async Task Cancel_despues_del_check_out_es_409_y_no_mueve_nada()
+    {
+        ReservaPagada();
+        _reloj = new RelojFijo(new DateTimeOffset(CheckOut.ToDateTime(new TimeOnly(18, 0)), TimeSpan.Zero));
+
+        Assert.IsType<ConflictObjectResult>(
+            await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null, LlaveDe(ReservaId)), default));
+        await _payments.DidNotReceive().RefundAsync(Arg.Any<string>(), Arg.Any<decimal?>(), Arg.Any<CancellationToken>());
+        Assert.IsType<OkObjectResult>(await BuildSut().Get(ReservaId, LlaveDe(ReservaId), default));
     }
 
     [Theory] // el motivo queda en la bitácora del motor: sin motivo, uno por defecto
@@ -872,7 +912,7 @@ public sealed class BookingControllerTests
     {
         ReservaApartadaSinPagar();
 
-        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, enviado), default);
+        await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, enviado, LlaveDe(ReservaId)), default);
 
         await _reservations.Received(1).CancelAsync(ReservaId, esperado, Arg.Any<CancellationToken>());
     }
@@ -884,7 +924,7 @@ public sealed class BookingControllerTests
     {
         ReservaPagada();
 
-        var body = Body<BookingController.ReservationResponse>(await BuildSut().Get(ReservaId, default));
+        var body = Body<BookingController.ReservationResponse>(await BuildSut().Get(ReservaId, LlaveDe(ReservaId), default));
 
         Assert.Equal(ReservaId, body.ReservationId);
         Assert.Equal(nameof(ReservationStatus.Confirmed), body.Status);
@@ -898,8 +938,8 @@ public sealed class BookingControllerTests
         ReservaPagada();
         var sut = BuildSut();
 
-        var primera = Body<BookingController.ReservationResponse>(await sut.Get(ReservaId, default));
-        var segunda = Body<BookingController.ReservationResponse>(await sut.Get(ReservaId, default));
+        var primera = Body<BookingController.ReservationResponse>(await sut.Get(ReservaId, LlaveDe(ReservaId), default));
+        var segunda = Body<BookingController.ReservationResponse>(await sut.Get(ReservaId, LlaveDe(ReservaId), default));
 
         Assert.Equal(primera, segunda);   // records: igualdad estructural
         await _reservations.Received(2).GetAsync(ReservaId, Arg.Any<CancellationToken>());
@@ -909,38 +949,34 @@ public sealed class BookingControllerTests
 
     [Fact] // un id desconocido es 404, no un 200 con cuerpo vacío
     public async Task Get_de_una_reserva_inexistente_es_404()
-        => Assert.IsType<NotFoundObjectResult>(await BuildSut().Get("resv_fantasma", default));
+        => Assert.IsType<NotFoundObjectResult>(await BuildSut().Get("resv_fantasma", LlaveDe("resv_fantasma"), default));
 
-    [Theory]
+    [Theory] // D-006-H2: sin llave, con el id suelto o con la de otra reserva, 404 y el motor no se consulta
+    [InlineData(null)]
     [InlineData("")]
-    [InlineData("   ")]
-    public async Task Get_con_id_vacio_es_400_y_no_consulta_el_motor(string id)
+    [InlineData(ReservaId)]
+    public async Task Get_sin_la_llave_de_la_reserva_es_404_y_no_consulta_el_motor(string? llave)
     {
-        Assert.IsType<BadRequestObjectResult>(await BuildSut().Get(id, default));
+        ReservaPagada();
+
+        Assert.IsType<NotFoundObjectResult>(await BuildSut().Get(ReservaId, llave, default));
+        Assert.IsType<NotFoundObjectResult>(await BuildSut().Get(ReservaId, LlaveDe("resv_otra"), default));
         await _reservations.DidNotReceive().GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     // ══════════════════════ Superficie de autorización ══════════════════════
 
     [Fact]
-    public async Task Cancel_no_pide_sesion_el_id_de_reserva_ES_la_credencial()
+    public async Task Cancel_no_pide_sesion_la_LLAVE_de_la_reserva_es_la_credencial()
     {
-        // Regresión DELIBERADA, con la misma forma que TravelControllerAuthTests fija
-        // para `order/{orderRef}`: el controller no recibe IMemberAccessGate y el id es
-        // `resv_{Guid:N}` —128 bits, inadivinable—, así que tenerlo ES la autorización.
-        // Es lo que permite que el huésped que reservó como invitado vuelva a su reserva.
-        //
-        // NO es la forma del hueco de `shop/return/{rmaId}/advance`: allí el endpoint
-        // caía abierto mientras sus DOS VECINOS sí comprobaban dueño — una asimetría
-        // dentro del mismo controller. Aquí las cinco rutas son públicas por diseño y
-        // el <remarks> del controller lo declara.
-        //
-        // La diferencia que sí queda anotada: a diferencia de `order/{ref}` (lectura),
-        // esta ruta MUEVE DINERO. Si algún día el id de reserva viaja por correo, log o
-        // Referer, quien lo lea puede cancelar y disparar el reembolso.
+        // El huésped que reservó como invitado vuelve a su reserva sin sesión. Hasta D-006-H2 la credencial era el id
+        // (`resv_{Guid:N}`, inadivinable), y esta prueba lo fijaba a propósito, con su advertencia: a diferencia de
+        // `order/{ref}`, esta ruta MUEVE DINERO, y el id iba a viajar en el correo y sale en el comprobante. Con el correo
+        // de «Mi reserva» la credencial pasó a ser la llave firmada del enlace (P-H2-1 = A): con ella se cancela; con el
+        // id solo, no (`Cancel_sin_la_llave_de_la_reserva_es_404_y_no_mueve_nada`).
         ReservaPagada();
 
-        var result = await BuildSut().Cancel(new BookingController.CancelRequest(ReservaId, null), default);
+        var result = await BuildSut().Cancel(new BookingController.CancelRequest(null, null, LlaveDe(ReservaId)), default);
 
         Assert.IsNotType<UnauthorizedObjectResult>(result);
         Assert.IsType<OkObjectResult>(result);

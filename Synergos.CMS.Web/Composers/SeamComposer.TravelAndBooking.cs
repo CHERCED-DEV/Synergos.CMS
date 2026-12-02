@@ -56,6 +56,17 @@ public sealed partial class SeamComposer
         // defecto en silencio. Es el olvido que arrastraban Tienda (#24) y Salud (#25).
         services.Configure<ViajesSettings>(builder.Config.GetSection("Synergos:Viajes"));
 
+        // «Mi reserva» de la directa (D-006-H2): la ruta del enlace del correo, validada al arrancar como la del aviso de
+        // la puerta (G-15), y la llave firmada que lleva —con su secreto bajo custodia, como el QR de las entradas—.
+        services.AddOptions<ReservaSettings>()
+            .Bind(builder.Config.GetSection(ReservaSettings.Seccion))
+            .Validate(
+                s => ReservaSettings.ProblemaDeLaRuta(s.Ruta) is null,
+                $"{ReservaSettings.Seccion}:Ruta tiene que ser una ruta del sitio con UN parámetro {ReservaSettings.Marcador} en la consulta.")
+            .ValidateOnStart();
+        services.AddSingleton<LlaveDeLaReservaCustodiada>();
+        services.AddSingleton<ILlaveDeLaReserva>(sp => sp.GetRequiredService<LlaveDeLaReservaCustodiada>());
+
         if (Interruptor.Encendido(builder.Config, "Synergos:Viajes:Mode", "Bff", new ViajesSettings().Mode))
         {
             // UN cliente para los dos consumidores —la vía hotel y el carrito—, con su cadena
@@ -64,14 +75,14 @@ public sealed partial class SeamComposer
                 HttpHotelBookingService.ClientName,
                 DestinoDelArbol.De(builder.Config.GetSection("Synergos:Viajes"), "http://127.0.0.1:5304/", 30));
 
-            services.AddSingleton<IHotelBookingService>(sp => new HttpHotelBookingService(
+            services.AddSingleton<IHotelBookingService>(sp => ConAviso(sp, new HttpHotelBookingService(
                 sp.GetRequiredService<IHttpClientFactory>(),
                 sp.GetRequiredService<IOptionsMonitor<ViajesSettings>>(),
                 sp.GetRequiredService<ICancellationPolicyEvaluator>(),
                 sp.GetRequiredService<IJsonEntityStore>(),
                 sp.GetRequiredService<ILogger<HttpHotelBookingService>>(),
                 sp.GetRequiredService<IAuditTrailWriter>(),
-                zonaDelSitio: sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona()));
+                zonaDelSitio: sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona())));
 
             // Y el carrito multi-producto, que hasta la HU #40 se quedaba acá (TravelCartItem no
             // llevaba fechas, y un apartado de Api.Booking ES una ventana sobre un recurso). Va
@@ -85,13 +96,13 @@ public sealed partial class SeamComposer
         }
         else
         {
-            services.AddSingleton<IHotelBookingService>(sp =>
+            services.AddSingleton<IHotelBookingService>(sp => ConAviso(sp,
                 new StubHotelBookingService(
                     sp.GetRequiredService<IReservationService>(),
                     sp.GetRequiredService<IPaymentProvider>(),
                     sp.GetRequiredService<ICancellationPolicyEvaluator>(),
                     sp.GetRequiredService<IAuditTrailWriter>(),
-                    zonaDelSitio: sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona()));
+                    zonaDelSitio: sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona())));
 
             services.AddSingleton<ITravelCartEngine>(sp => new InProcessTravelCartEngine(
                 sp.GetRequiredService<IReservationService>(),
@@ -208,4 +219,19 @@ public sealed partial class SeamComposer
         services.AddSingleton<ISeatMapProvider, StubCabinSeatMapProvider>();
 
     }
+
+    /// <summary>
+    /// El motor de la reserva de hotel con su correo (D-006-H2): los dos motores avisan igual, con el enlace firmado a
+    /// «Mi reserva».
+    /// </summary>
+    private static IHotelBookingService ConAviso(IServiceProvider sp, IHotelBookingService motor)
+        => new ReservaDeHotelQueAvisa(
+            motor,
+            sp.GetService<ITransactionalNotifier>(),
+            sp.GetRequiredService<ILlaveDeLaReserva>(),
+            sp.GetRequiredService<IOptions<ReservaSettings>>().Value,
+            sp.GetRequiredService<ICancellationPolicyEvaluator>(),
+            sp.GetService<IStayContentProvider>(),
+            ahora: null,
+            zonaDelSitio: sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona());
 }
