@@ -1,5 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Interfaces;
 using Synergos.CMS.Web.Services;
 
@@ -34,16 +36,36 @@ public sealed class RealtimeController : ControllerBase
     /// <summary>Prefijo del canal de check-in de un evento: <c>eventos:checkin:{eventId}</c>.</summary>
     public const string EventosCheckinPrefix = "eventos:checkin:";
 
+    /// <summary>
+    /// El canal de la agenda del día de Booking (011-booking-reserva, D-011-R3): lo publica la puerta al confirmar y al cancelar
+    /// una reserva (<c>EnVivo</c>), sin datos de la persona. Lo lee sólo el personal de <see cref="FlujoDeLaAgenda"/>.
+    /// </summary>
+    public const string ReservasAgendaCanal = "reservas:agenda";
+
+    /// <summary>El flujo del personal cuyos roles abren <see cref="ReservasAgendaCanal"/>: los mismos que pide su lectura.</summary>
+    public const string FlujoDeLaAgenda = "reservas.agenda";
+
     private readonly SseRealtimeHub _hub;
     private readonly IMemberAccessGate _gate;
     private readonly ILogger<RealtimeController> _logger;
 
     public RealtimeController(SseRealtimeHub hub, IMemberAccessGate gate, ILogger<RealtimeController> logger)
+        : this(hub, gate, logger, null)
+    {
+    }
+
+    /// <summary>Con la configuración de la puerta: de ella salen los roles que abren el canal de la agenda (D-011-R3).</summary>
+    [ActivatorUtilitiesConstructor]
+    public RealtimeController(
+        SseRealtimeHub hub, IMemberAccessGate gate, ILogger<RealtimeController> logger, IOptionsMonitor<PuertaSettings>? puerta)
     {
         _hub = hub;
         _gate = gate;
         _logger = logger;
+        _puerta = puerta;
     }
+
+    private readonly IOptionsMonitor<PuertaSettings>? _puerta;
 
     /// <summary>
     /// ¿Puede el usuario actual LEER este canal? <c>null</c> = sí; si no, el resultado a
@@ -75,6 +97,19 @@ public sealed class RealtimeController : ControllerBase
                 return StatusCodes.Status403Forbidden;
             }
             return null;
+        }
+
+        if (string.Equals(channel, ReservasAgendaCanal, StringComparison.Ordinal))
+        {
+            // La agenda del día dice quién reservó y cuándo: el mismo rol que la lectura del personal en la puerta. Sin
+            // configuración o sin roles declarados, cerrado: el default sigue siendo denegar.
+            if (!_gate.IsAuthenticated)
+            {
+                return StatusCodes.Status401Unauthorized;
+            }
+            var roles = _puerta?.CurrentValue.Flujos.GetValueOrDefault(FlujoDeLaAgenda)?.Roles
+                .Where(r => !string.IsNullOrWhiteSpace(r)).ToList() ?? [];
+            return roles.Count > 0 && _gate.HasAnyRole(string.Join(',', roles)) ? null : StatusCodes.Status403Forbidden;
         }
 
         // Canal desconocido: NO se abre. Añadir uno exige declarar su política arriba.
