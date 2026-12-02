@@ -56,6 +56,12 @@ public sealed partial class SeamComposer
                 ? new CatalogEquipmentCatalogProvider(sp.GetRequiredService<ICatalogSource<RentalEquipment>>())
                 : new StubEquipmentCatalogProvider());
 
+        // D-VERT-3, tanda 2 — los equipos en las lecturas genéricas (api/lecturas/alquiler/…), sobre la fachada del catálogo.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeAlquiler.Lectura(
+            sp.GetRequiredService<IEquipmentCatalogProvider>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // ── EJE 3 · el artefacto, FUERA del seam del eje 2 ──────────────────────────
         //
         // Va ANTES del eje 2 a propósito (doc 13 §5.1): el comprobante existe antes que la
