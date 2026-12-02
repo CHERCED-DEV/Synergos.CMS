@@ -118,8 +118,12 @@ public sealed partial class SeamComposer
         // el stream sólo nombra los perfiles de la red y las firmaba con el id («ins-elena») (D-VERT-1). El catálogo de
         // cursos siembra y lee sus lecciones en StreamSinRetirados, por debajo de este decorador: si lo hiciera por
         // encima, sembrar le preguntaría al catálogo, que espera a que termine la siembra.
-        services.AddSingleton<IContentStream>(sp => new AutoresDeLasLecciones(
-            sp.GetRequiredService<StreamSinRetirados>(),
+        // Y una lección sólo sale si algún curso del catálogo la referencia (D-VERT-2.4b): cuando el texto de un curso cambia,
+        // la lección vieja queda en el stream sin curso, con su texto viejo y un autor que el catálogo ya no conoce.
+        services.AddSingleton<IContentStream>(sp => new LeccionesConSuCurso(
+            new AutoresDeLasLecciones(
+                sp.GetRequiredService<StreamSinRetirados>(),
+                () => sp.GetRequiredService<ICourseCatalogProvider>()),
             () => sp.GetRequiredService<ICourseCatalogProvider>()));
         // Y con el contenido del CMS, quien firma los artículos tiene perfil en la red (012-blogs-social, vuelta de valor).
         services.AddSingleton<ISocialProfileProjection>(sp =>
