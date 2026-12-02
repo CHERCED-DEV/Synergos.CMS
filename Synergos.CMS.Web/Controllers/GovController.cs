@@ -75,6 +75,9 @@ public sealed class GovController : ControllerBase
     private readonly IGovActNotificationService _notifications;
     private readonly IAuditTrailWriter _audit;
     private readonly ArtefactoDelExpediente? _artefacto;
+
+    /// <summary>Lo «mío» del ciudadano en un solo sitio, el mismo que lee la lectura genérica de pedidos (D-VERT-3.1b).</summary>
+    private readonly SolicitudesDelCiudadano _solicitudes;
     private readonly ActosDeLaPuerta? _actos;
 
     /// <param name="artefacto">Lo que el CMS guarda de una radicación por la puerta (009, T027). Nulo en las pruebas
@@ -107,6 +110,7 @@ public sealed class GovController : ControllerBase
         _audit = audit;
         _artefacto = artefacto;
         _actos = actos;
+        _solicitudes = new SolicitudesDelCiudadano(tracking, artefacto);
     }
 
     /// <summary>
@@ -153,7 +157,7 @@ public sealed class GovController : ControllerBase
     /// </remarks>
     private IActionResult? DenyIfForeignCase(CaseDetail detail, Guid actorKey)
     {
-        if (detail.Citizen.MemberKey == actorKey || _gate.HasAnyRole("admin"))
+        if (!SolicitudesDelCiudadano.EsAjeno(detail, actorKey, _gate.HasAnyRole(SolicitudesDelCiudadano.LeenCualquiera)))
         {
             return null;
         }
@@ -351,19 +355,15 @@ public sealed class GovController : ControllerBase
     /// falla hacia quien lee, y sin artefacto no hace nada.
     /// </summary>
     private Task ReconciliarDeLaPuertaAsync(Func<ExpedienteDeLaPuerta, bool> lasQueTocan, CancellationToken cancellationToken)
-        => _artefacto?.ReconciliarAsync(lasQueTocan, cancellationToken) ?? Task.CompletedTask;
+        => _solicitudes.ReconciliarAsync(lasQueTocan, cancellationToken);
 
     /// <summary>
     /// Pone al día con su proceso un expediente de la puerta antes de mostrarlo, y lo devuelve como quedó; si el
     /// orquestador no contesta, lo último que se sabe y <c>alDia</c> en falso. Uno de la ruta directa pasa tal cual. Quien
     /// llama ya comprobó que lo puede ver: el dueño o el personal.
     /// </summary>
-    private async Task<(CaseDetail Detail, bool AlDia)> AlDiaDeLaPuertaAsync(CaseDetail detail, CancellationToken cancellationToken)
-    {
-        if (detail.Camino != CaminoDelExpediente.Puerta || detail.Radicacion is not { } radicacion) return (detail, true);
-        if (_artefacto is null || !await _artefacto.AlDiaAsync(radicacion, cancellationToken)) return (detail, false);
-        return (await _tracking.GetCaseAsync(detail.CaseId, cancellationToken) ?? detail, true);
-    }
+    private Task<(CaseDetail Detail, bool AlDia)> AlDiaDeLaPuertaAsync(CaseDetail detail, CancellationToken cancellationToken)
+        => _solicitudes.AlDiaAsync(detail, cancellationToken);
 
     /// <summary>
     /// Un acto sobre un expediente de la puerta (T039): su proceso es la instancia que arrancó el orquestador, así que el
@@ -439,8 +439,7 @@ public sealed class GovController : ControllerBase
         var (denied, actorKey) = RequireMember();
         if (denied is not null) { return denied; }
 
-        await ReconciliarDeLaPuertaAsync(e => e.Dueno == actorKey, cancellationToken);
-        var items = await _tracking.ListForMemberAsync(actorKey, cancellationToken);
+        var items = await _solicitudes.DelMiembroAsync(actorKey, cancellationToken);
         return Ok(new ApplicationsResponse(items.Select(ToApplicationSummaryFromInbox).ToList()));
     }
 
@@ -452,18 +451,17 @@ public sealed class GovController : ControllerBase
         var (denied, actorKey) = RequireMember();
         if (denied is not null) { return denied; }
 
-        await ReconciliarDeLaPuertaAsync(e => e.Dueno == actorKey, cancellationToken);
-        var detail = await _tracking.GetCaseAsync(id ?? string.Empty, cancellationToken);
-        if (detail is null)
+        var leido = await _solicitudes.ExpedienteAsync(
+            id ?? string.Empty, actorKey, _gate.HasAnyRole(SolicitudesDelCiudadano.LeenCualquiera), cancellationToken);
+        return leido.Resultado switch
         {
-            return NotFound(new { error = $"Solicitud '{id}' no encontrada." });
-        }
-
-        var foreign = DenyIfForeignCase(detail, actorKey);
-        if (foreign is not null) { return foreign; }
-
-        var (alDia, alDiaConElProceso) = await AlDiaDeLaPuertaAsync(detail, cancellationToken);
-        return Ok(new ApplicationDetailResponse(await ToApplicationDetailDtoAsync(alDia, alDiaConElProceso, cancellationToken)));
+            Synergos.CMS.Interfaces.Lecturas.ResultadoDeLaLectura.NoExiste
+                => NotFound(new { error = $"Solicitud '{id}' no encontrada." }),
+            Synergos.CMS.Interfaces.Lecturas.ResultadoDeLaLectura.Ajena
+                => StatusCode(StatusCodes.Status403Forbidden, new { error = "El expediente no es suyo." }),
+            _ => Ok(new ApplicationDetailResponse(
+                await ToApplicationDetailDtoAsync(leido.Detalle!, leido.AlDiaConElProceso, cancellationToken))),
+        };
     }
 
     // ── 6 bis. Subsanar (el ciudadano dueño) ────────────────────────────

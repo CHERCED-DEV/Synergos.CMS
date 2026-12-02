@@ -14,16 +14,21 @@ public sealed class LecturaDelCatalogo<T> : ILecturaDelCatalogo
     private readonly ICatalogIndex<T> _indice;
     private readonly ProyeccionDelCatalogo<T> _proyeccion;
     private readonly int _maxPorPagina;
+    private readonly Func<string, CancellationToken, Task<FichaDelCatalogo?>>? _ficha;
 
     /// <summary>La lectura del <paramref name="vertical"/> sobre su fuente y su índice.</summary>
     /// <param name="maxPorPagina">El tope del índice (<c>CatalogSettings.MaxTake</c>): el listado dice la página que
     /// de verdad devolvió, no la que se pidió.</param>
+    /// <param name="ficha">La ficha, cuando no sale del mismo elemento que se lista: el listado de un evento es su
+    /// resumen, y su ficha trae la descripción y las localidades del detalle. Sin ella, la ficha es la proyección del
+    /// elemento listado.</param>
     public LecturaDelCatalogo(
         string vertical,
         ICatalogSource<T> fuente,
         ICatalogIndex<T> indice,
         ProyeccionDelCatalogo<T> proyeccion,
-        int maxPorPagina)
+        int maxPorPagina,
+        Func<string, CancellationToken, Task<FichaDelCatalogo?>>? ficha = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(vertical);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxPorPagina, 1);
@@ -32,6 +37,7 @@ public sealed class LecturaDelCatalogo<T> : ILecturaDelCatalogo
         _indice = indice ?? throw new ArgumentNullException(nameof(indice));
         _proyeccion = proyeccion ?? throw new ArgumentNullException(nameof(proyeccion));
         _maxPorPagina = maxPorPagina;
+        _ficha = ficha;
     }
 
     /// <inheritdoc />
@@ -74,6 +80,11 @@ public sealed class LecturaDelCatalogo<T> : ILecturaDelCatalogo
         if (string.IsNullOrWhiteSpace(id))
         {
             return null;
+        }
+
+        if (_ficha is not null)
+        {
+            return await _ficha(id.Trim(), cancellationToken).ConfigureAwait(false);
         }
 
         var elementos = await _fuente.GetAllAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
