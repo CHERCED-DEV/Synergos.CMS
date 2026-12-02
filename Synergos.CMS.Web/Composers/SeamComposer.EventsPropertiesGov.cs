@@ -59,6 +59,13 @@ public sealed partial class SeamComposer
                     sp.GetRequiredService<IJsonEntityStore>())
                 : new StubEventCatalogProvider());
 
+        // D-VERT-3, tanda 1 — la agenda en las lecturas genéricas (api/lecturas/eventos/…), sobre la MISMA fachada que la
+        // app: con lo que publicó el organizador encima del contenido. Transient, como las de la tienda y Salud.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEventos.Lectura(
+            sp.GetRequiredService<IEventCatalogProvider>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // T5 Ola A (ADR 0107) — de dónde salen los eventos: el seed de demo o el CONTENIDO que
         // autoró el editor (eventPage). Calco del registro de ICatalogSource<CatalogProduct>
         // de Tienda (:304): mismo flag, mismo rollback de una línea sin redeploy.
@@ -245,6 +252,13 @@ public sealed partial class SeamComposer
                     sp.GetRequiredService<ICatalogSource<PropertyDetail>>(),
                     sp.GetRequiredService<IJsonEntityStore>())
                 : new StubPropertyCatalogProvider());
+
+        // D-VERT-3, tanda 1 — los inmuebles en las lecturas genéricas (api/lecturas/propiedades/…), sobre la fachada del
+        // buscador: con lo que publicó el agente encima del contenido.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDePropiedades.Lectura(
+            sp.GetRequiredService<IPropertyCatalogProvider>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+            sp.GetRequiredService<IPriceFormatter>()));
         // Contra qué se aparta la visita (HU #33a), por configuración:
         //   - Stub (default): el motor en proceso. Durabilidad (ADR 0105): los slots apartados
         //     viven tras el store genérico, así que una visita ya agendada sobrevive un reinicio.
@@ -382,6 +396,12 @@ public sealed partial class SeamComposer
             IsCmsSource(sp, UmbracoTramiteCatalogSource.Vertical)
                 ? new CatalogTramiteCatalogProvider(sp.GetRequiredService<ICatalogSource<TramiteDetail>>())
                 : new StubTramiteCatalogProvider());
+
+        // D-VERT-3, tanda 1 — los trámites en las lecturas genéricas (api/lecturas/gobierno/…), sobre la fachada del portal.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeGobierno.Lectura(
+            sp.GetRequiredService<ITramiteCatalogProvider>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+            sp.GetRequiredService<IPriceFormatter>()));
         services.AddSingleton<IGovFeeCalculator, StubGovFeeCalculator>();
         // Durabilidad (doc 25): los expedientes viven tras el store genérico
         // (resourceType "gov-cases") → un trámite radicado y sus decisiones sobreviven un
