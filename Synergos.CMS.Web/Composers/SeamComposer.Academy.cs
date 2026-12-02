@@ -87,6 +87,13 @@ public sealed partial class SeamComposer
             IsCmsSource(sp, UmbracoCourseCatalogSource.Vertical)
                 ? sp.GetRequiredService<CatalogCourseCatalogProvider>()
                 : (ICourseCatalogProvider)sp.GetRequiredService<StubCourseCatalogProvider>());
+
+        // D-VERT-3, tanda 2 — los cursos en las lecturas genéricas (api/lecturas/educacion/…), sobre la MISMA fachada que la
+        // academia, y con su misma regla de nivel. Transient, como las demás lecturas.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEducacion.Lectura(
+            sp.GetRequiredService<ICourseCatalogProvider>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+            sp.GetRequiredService<IPriceFormatter>()));
         services.AddSingleton<StubEnrollmentService>(sp =>
         {
             // Durabilidad (doc 25): el estado de matrículas + progreso vive tras el store

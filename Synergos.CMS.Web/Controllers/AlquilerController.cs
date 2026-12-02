@@ -69,7 +69,11 @@ public sealed class AlquilerController : ControllerBase
         _gate = gate;
         _log = log;
         _reloj = reloj ?? TimeProvider.System;
+        _alquileres = new AlquileresDelCliente(ledger, artefacto);
     }
+
+    /// <summary>Lo «mío» de quien alquila en un solo sitio, el mismo que lee la lectura genérica de pedidos (D-VERT-3.1b).</summary>
+    private readonly AlquileresDelCliente _alquileres;
 
     // ── EJE 1 · el catálogo ─────────────────────────────────────────────────
 
@@ -319,12 +323,7 @@ public sealed class AlquilerController : ControllerBase
 
         // Los alquileres de la puerta que se completaron y el registro no tiene —la pestaña se cerró justo después de
         // pagar— se emiten antes de leer (FR-020). Con techo: la bandeja sale igual del registro.
-        if (_gate.CurrentMemberKey is { } miembro)
-        {
-            await _artefacto.ReconciliarAsync(miembro, ct).ConfigureAwait(false);
-        }
-
-        var contratos = await _ledger.ListForAsync(quien, ct).ConfigureAwait(false);
+        var contratos = await _alquileres.DelMiembroAsync(_gate.CurrentMemberKey!.Value, ct).ConfigureAwait(false);
         return Ok(await ProyectarAsync(contratos, ct).ConfigureAwait(false));
     }
 
@@ -344,24 +343,16 @@ public sealed class AlquilerController : ControllerBase
                 "Hay que iniciar sesión para ver un contrato.");
         }
 
-        var contrato = await _ledger.GetAsync(rentalId, ct).ConfigureAwait(false);
-        if (contrato is null && _gate.CurrentMemberKey is { } miembro)
+        var delCliente = await _alquileres.ContratoAsync(rentalId, _gate, ct).ConfigureAwait(false);
+        if (delCliente.DeLaPuerta is { } dePuerta)
         {
-            var dePuerta = await _artefacto.ContratoAsync(rentalId, miembro, ct).ConfigureAwait(false);
-            if (dePuerta.Contrato is null)
-            {
-                return dePuerta.Estado == StatusCodes.Status404NotFound
-                    ? NotFound()
-                    : Problema(dePuerta.Estado, dePuerta.Codigo ?? "alquiler.rejected", dePuerta.Mensaje ?? string.Empty,
-                        dePuerta.Transitorio);
-            }
-
-            contrato = dePuerta.Contrato;
+            return dePuerta.Estado == StatusCodes.Status404NotFound
+                ? NotFound()
+                : Problema(dePuerta.Estado, dePuerta.Codigo ?? "alquiler.rejected", dePuerta.Mensaje ?? string.Empty,
+                    dePuerta.Transitorio);
         }
 
-        if (contrato is null
-            || (!_gate.HasAnyRole(PersonalCsv)
-                && !string.Equals(contrato.RenterId, QuienAlquila(), StringComparison.Ordinal)))
+        if (delCliente.Contrato is not { } contrato)
         {
             return NotFound();
         }
@@ -551,7 +542,7 @@ public sealed class AlquilerController : ControllerBase
     }
 
     /// <summary>El rol que puede cerrar cualquier alquiler.</summary>
-    private const string PersonalCsv = "admin";
+    private const string PersonalCsv = AlquileresDelCliente.Personal;
 
     /// <summary>
     /// Un rechazo del eje 2 sale con el código que dio quien decidió, y su transitoriedad manda
@@ -579,10 +570,7 @@ public sealed class AlquilerController : ControllerBase
     /// El <c>MemberKey</c> y no la huella del correo, por lo mismo que la tienda (#120): es el
     /// identificador que este árbol ya firma, y el correo no sale de esta máquina.
     /// </remarks>
-    private string? QuienAlquila()
-        => _gate.IsAuthenticated && _gate.CurrentMemberKey is { } key
-            ? key.ToString("N")
-            : null;
+    private string? QuienAlquila() => AlquileresDelCliente.Quien(_gate);
 
     private bool TryLeer(
         string? equipmentId, int? quantity, DateOnly? start, DateOnly? end,

@@ -17,8 +17,15 @@ namespace Synergos.CMS.Application.Services.Impl;
 /// dos son direct-only (solo ficha). El adapter real (contenido CMS /
 /// channel-manager) implementa la misma seam sin tocar el motor.
 /// </remarks>
-public sealed class StubStayContentProvider : IStayContentProvider
+public sealed class StubStayContentProvider : IStayContentProvider, ICatalogSource<StayDetail>
 {
+    /// <summary>
+    /// La muestra entera, para la lectura genérica de las estadías (D-VERT-3): con <c>demo</c>, la lectura lista lo que
+    /// esta muestra le da a la app, y no la fuente de contenido.
+    /// </summary>
+    public Task<IReadOnlyList<StayDetail>> GetAllAsync(string? scope = null, CancellationToken cancellationToken = default)
+        => Task.FromResult(Catalog);
+
     /// <summary>Una estadía de muestra no tiene opiniones: nadie se ha alojado (016, D-016-C25).</summary>
     private static readonly StayReviewSummary SinOpiniones = new(0, 0, string.Empty, Array.Empty<StayReviewCategoryScore>());
 

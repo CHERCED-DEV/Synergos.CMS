@@ -16,7 +16,10 @@
       "launchUrl": "https://synergos.local:5001",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH": "1"
+        "DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH": "1",
+        "Synergos__BundleRegistry__Mode": "Http",
+        "Synergos__BundleRegistry__PublicBaseUrl": "https://synergos-static-local",
+        "Synergos__LocalCdn__Enabled": "false"
       }
     },
     "IIS Express": {
@@ -33,7 +36,10 @@
       "launchUrl": "https://synergos.local:5001",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH": "1"
+        "DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH": "1",
+        "Synergos__BundleRegistry__Mode": "Http",
+        "Synergos__BundleRegistry__PublicBaseUrl": "https://synergos-static-local",
+        "Synergos__LocalCdn__Enabled": "false"
       }
     }
   }

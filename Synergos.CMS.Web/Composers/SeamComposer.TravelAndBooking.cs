@@ -178,6 +178,24 @@ public sealed partial class SeamComposer
                 ? new CatalogStayContentProvider(sp.GetRequiredService<ICatalogSource<StayDetail>>())
                 : new StubStayContentProvider());
 
+        // D-VERT-3, tanda 1 — los alojamientos en las lecturas genéricas (api/lecturas/viajes/…), de donde los saca la app:
+        // la fuente de contenido con `cms`, y la muestra del stub con `demo` (el stub también la lista como fuente).
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEstadias.Lectura(
+            sp.GetRequiredService<IStayContentProvider>() as ICatalogSource<StayDetail>
+                ?? sp.GetRequiredService<ICatalogSource<StayDetail>>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue));
+
+        // D-VERT-3, tanda 2 — los servicios de Booking en las lecturas genéricas (api/lecturas/booking/…): las fichas de la
+        // sección cuya marca dice Synergos:Catalog:Scopes:Servicios, con las reglas del listado de esa sección. Singleton la
+        // fuente (sólo sostiene accessors, IOptionsMonitor y el logger), Transient la lectura, como las demás.
+        services.AddSingleton<ICatalogSource<Synergos.CMS.Web.Services.Lecturas.ServicioDeBooking>>(sp =>
+            ActivatorUtilities.CreateInstance<Synergos.CMS.Web.Services.Lecturas.UmbracoServiciosDeBookingSource>(sp));
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp =>
+            Synergos.CMS.Web.Services.Lecturas.CatalogoDeBooking.Lectura(
+                sp.GetRequiredService<ICatalogSource<Synergos.CMS.Web.Services.Lecturas.ServicioDeBooking>>(),
+                sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+                sp.GetRequiredService<IPriceFormatter>()));
+
         // Mapa de asientos (ADR 0127) — proveedor EXÓGENO. El CMS configura QUÉ mapa se
         // muestra y cómo se ve; el inventario de butacas —cuáles existen, cuáles están libres,
         // a qué precio— lo publica quien lo conoce. Autorar butacas en un backoffice no es un
