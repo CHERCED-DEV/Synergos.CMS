@@ -124,6 +124,7 @@ public sealed class ReservaResolutor : IResolutorSynHost<ReservaProps>
             return null;
         }
 
-        return new ServicioReservable(ficha.Key.ToString("D"), ficha.Name ?? string.Empty, duracion, dias, abre!, cierra!);
+        return new ServicioReservable(ficha.Key.ToString("D"), ficha.Name ?? string.Empty, duracion, dias, abre!, cierra!,
+            Math.Max(0, ficha.Value<int>(_fallback, "plazoCancelacionHoras")));
     }
 }

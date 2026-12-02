@@ -40,12 +40,15 @@ internal sealed class ReservaDeServicioReal : IDisposable
     /// <summary>Un día hábil a diez días, a las 10:00 UTC: dentro del horario de la oferta de prueba.</summary>
     public static readonly DateTimeOffset Inicio = new(DateTimeOffset.UtcNow.Date.AddDays(10).AddHours(10), TimeSpan.Zero);
 
+    /// <param name="reloj">El reloj del orquestador y de la agenda (el plazo para cancelar, el momento del recordatorio);
+    /// nulo, el del sistema.</param>
     public ReservaDeServicioReal(
         Func<HttpRequestMessage, string?>? falla = null, IReadOnlyDictionary<string, string>? ajustes = null,
-        ILoggerProvider? registro = null)
+        ILoggerProvider? registro = null, TimeProvider? reloj = null)
     {
-        Capacidades = new ArnesDeCapacidades()
-            .Levanta<Synergos.Api.Booking.Contracts.HoldResponse>("booking")
+        var arnes = new ArnesDeCapacidades();
+        Capacidades = (reloj is null ? arnes.Levanta<Synergos.Api.Booking.Contracts.HoldResponse>("booking")
+                : arnes.Levanta<Synergos.Api.Booking.Contracts.HoldResponse>("booking", reloj))
             .Levanta<Synergos.Api.Pricing.Contracts.PriceResponse>("pricing")
             .Levanta<Synergos.Api.Payments.Contracts.PaymentResponse>("payments")
             .Levanta<Synergos.Api.Notifications.Contracts.SaveTemplateRequest>("notifications");
@@ -63,6 +66,7 @@ internal sealed class ReservaDeServicioReal : IDisposable
             b.ConfigureTestServices(s =>
             {
                 s.AddSingleton(fabrica);
+                if (reloj is not null) s.AddSingleton(reloj);
                 if (registro is not null) s.AddLogging(l => l.AddProvider(registro).SetMinimumLevel(LogLevel.Trace));
             });
         });
@@ -179,6 +183,30 @@ internal sealed class ReservaDeServicioReal : IDisposable
         return Enviar(peticion);
     }
 
+    /// <summary>
+    /// Cancelar una reserva YA confirmada (D-011-R2): el flujo posterior <c>reservas.cancelacion</c>, con la llave de la
+    /// intención y el contacto que pone la puerta (el correo de la cancelación).
+    /// </summary>
+    public Task<(HttpStatusCode Estado, JsonElement Cuerpo)> CancelarConfirmada(string reserva, string llave = "cancelacion-1", string cliente = "u-1")
+    {
+        var peticion = new HttpRequestMessage(HttpMethod.Post, "v1/flujos/reservas.cancelacion") { Content = JsonContent.Create(new { reserva }) };
+        peticion.Headers.Add("Idempotency-Key", llave);
+        peticion.Headers.TryAddWithoutValidation(CabecerasDeLaPuerta.Sujeto, Sujeto(cliente));
+        peticion.Headers.TryAddWithoutValidation(CabecerasDeLaPuerta.Contacto, Contacto("https://sitio.ejemplo/booking/reservar/"));
+        return Enviar(peticion);
+    }
+
+    /// <summary>Las cancelaciones del cliente, como «listar» de la puerta.</summary>
+    public Task<(HttpStatusCode Estado, JsonElement Cuerpo)> ListarCancelaciones(string cliente = "u-1")
+    {
+        var peticion = new HttpRequestMessage(HttpMethod.Get, "v1/flujos/reservas.cancelacion?limit=50");
+        peticion.Headers.TryAddWithoutValidation(CabecerasDeLaPuerta.Sujeto, Sujeto(cliente));
+        return Enviar(peticion);
+    }
+
+    private static string Contacto(string enlace) => Base64Url.EncodeToString(Encoding.UTF8.GetBytes(
+        JsonSerializer.Serialize(new { correo = "ana@ejemplo.co", nombre = "Ana", enlace, sitio = "Spa de prueba" })));
+
     /// <summary>La lectura de disponibilidad, SIN sujeto: la pide quien todavía no inició sesión (NB-3).</summary>
     public Task<(HttpStatusCode Estado, JsonElement Cuerpo)> Disponibilidad(
         DateTimeOffset desde, DateTimeOffset hasta, string servicio = Servicio, string clase = "reservas.servicio")
@@ -209,9 +237,11 @@ internal sealed class ReservaDeServicioReal : IDisposable
     public bool Tiene(string saga, string nombre)
         => Sagas.Find(saga) is { } s && s.Datos.TryGetValue(nombre, out var v) && v.Valor is { ValueKind: not JsonValueKind.Null };
 
-    /// <summary>Cuántos avisos salieron para el cliente.</summary>
-    public async Task<int> Avisos(string cliente = "u-1")
-        => (await Leer("notifications", $"v1/deliveries?toKind=reservas.cliente&toId={cliente}")).GetProperty("items").GetArrayLength();
+    /// <summary>Cuántos avisos de <paramref name="plantilla"/> salieron para el cliente (por defecto, el de la confirmación: el
+    /// recordatorio, D-011-R2, es otra entrega).</summary>
+    public async Task<int> Avisos(string cliente = "u-1", string plantilla = "reservas.servicio.confirmada")
+        => (await Leer("notifications", $"v1/deliveries?toKind=reservas.cliente&toId={cliente}")).GetProperty("items").EnumerateArray()
+            .Count(e => e.GetProperty("templateKey").GetString() == plantilla);
 
     private async Task<(HttpStatusCode, JsonElement)> Enviar(HttpRequestMessage peticion)
     {
@@ -219,16 +249,29 @@ internal sealed class ReservaDeServicioReal : IDisposable
         {
             using var r = await Orquestador.SendAsync(peticion);
             var texto = await r.Content.ReadAsStringAsync();
-            return (r.StatusCode, string.IsNullOrWhiteSpace(texto) ? default : JsonDocument.Parse(texto).RootElement.Clone());
+            if (string.IsNullOrWhiteSpace(texto)) return (r.StatusCode, default);
+            // Un cuerpo que no es JSON (el 500 de un host) vuelve como texto: el test que lo lea ve qué pasó en vez de un error de lectura.
+            return (r.StatusCode, texto.TrimStart() is ['{' or '[', ..] ? JsonDocument.Parse(texto).RootElement.Clone() : JsonSerializer.SerializeToElement(texto));
         }
     }
 
-    /// <summary>La plantilla del aviso, del fichero que la provisiona de verdad.</summary>
+    /// <summary>Las plantillas de los avisos de la reserva, del fichero que las provisiona de verdad.</summary>
+    public static readonly string[] Plantillas =
+        ["reservas.servicio.confirmada", "reservas.servicio.recordatorio", "reservas.cancelacion.confirmada"];
+
     private async Task PublicarPlantilla()
     {
         using var fichero = JsonDocument.Parse(File.ReadAllText(Path.Combine(Proyectos.Raiz(), "tools", "provisionar.plantillas.json")));
-        var p = fichero.RootElement.EnumerateArray()
-            .Single(e => e.TryGetProperty("key", out var k) && k.GetString() == "reservas.servicio.confirmada");
+        foreach (var clave in Plantillas)
+        {
+            var p = fichero.RootElement.EnumerateArray()
+                .Single(e => e.TryGetProperty("key", out var k) && k.GetString() == clave);
+            await PublicarPlantilla(p);
+        }
+    }
+
+    private async Task PublicarPlantilla(JsonElement p)
+    {
         using var http = Capacidades.CreateClient("notifications");
         using var peticion = new HttpRequestMessage(HttpMethod.Post, "v1/templates")
         {
@@ -240,7 +283,7 @@ internal sealed class ReservaDeServicioReal : IDisposable
                 body = p.GetProperty("body").GetString(),
             }),
         };
-        peticion.Headers.Add("Idempotency-Key", "plantilla-reservas");
+        peticion.Headers.Add("Idempotency-Key", "plantilla-" + p.GetProperty("key").GetString());
         using var r = await http.SendAsync(peticion);
         Assert.True(r.StatusCode == HttpStatusCode.Created, $"plantilla: {(int)r.StatusCode} {await r.Content.ReadAsStringAsync()}");
     }
