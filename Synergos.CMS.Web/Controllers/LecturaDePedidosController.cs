@@ -35,12 +35,13 @@ public sealed class LecturaDePedidosController : ControllerBase
             return this.SinLectura();
         }
 
-        if (!_sesion.IsAuthenticated || _sesion.CurrentMemberKey is not Guid miembro)
+        if (!_sesion.IsAuthenticated || _sesion.CurrentMemberKey is not Guid)
         {
             return this.SinSesion();
         }
 
-        return Ok(new PedidosDelMiembro(await lectura.DelMiembroAsync(miembro, cancellationToken)));
+        // Con la sesión entera (D-VERT-3.1b): cada vertical reconoce a su cliente con la regla de su app.
+        return Ok(new PedidosDelMiembro(await lectura.DelMiembroAsync(_sesion, cancellationToken)));
     }
 
     /// <summary>El seguimiento de un pedido por su referencia.</summary>

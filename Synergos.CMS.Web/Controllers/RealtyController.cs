@@ -105,8 +105,8 @@ public sealed class RealtyController : ControllerBase
     /// <summary>Exige sesión; devuelve el correo server-trusted. 401 si es anónimo.</summary>
     private (IActionResult? denied, string userId) RequireUser()
     {
-        var email = _gate.CurrentMemberEmail;
-        if (!_gate.IsAuthenticated || string.IsNullOrWhiteSpace(email))
+        // La regla de quién es la sesión vive con la lectura genérica de pedidos (D-VERT-3.1b): la misma en las dos.
+        if (Synergos.CMS.Web.Services.Lecturas.LecturaDePedidosDePropiedades.Correo(_gate) is not { } email)
         {
             return (Unauthorized(new { error = "Se requiere iniciar sesión." }), string.Empty);
         }

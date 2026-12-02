@@ -4,14 +4,16 @@
 #   2. arma el plan desde compose.prod.yml (entorno.py)
 #   3. compila y publica en Release (<raiz>\staging\<app>)
 #   4. por aplicacion: app_offline -> copia -> web.config -> quita app_offline
+#   4b. con el CMS: el import de uSync del despliegue (importar.ps1): el esquema y SOLO LO NUEVO del contenido
 #   5. espera a que cada una conteste
 #   6. aprovisiona (tools/provisionar.sh), como el servidor tras desplegar
-# Los datos NO se tocan: la base, los logs, App_Data y los medios del CMS, y datos\<servicio>.
+# Los datos NO se tocan: la base, los logs, App_Data y los medios del CMS, y datos\<servicio>. Lo que el import
+# trae al contenido es solo lo que no existe (CreateOnly); un nodo que ya existe cambia con un lote (importar.ps1 -Lote).
 #   powershell -File publicar.ps1                      todo, desde origin/master
 #   powershell -File publicar.ps1 -Solo web            solo el CMS
 #   powershell -File publicar.ps1 -Ref <sha>           otro commit
 param([string]$Raiz = 'C:\synergos-iis', [string]$Ref = 'origin/master', [string[]]$Solo = @(),
-      [switch]$SinCompilar, [switch]$SinActualizar)
+      [switch]$SinCompilar, [switch]$SinActualizar, [switch]$SinImportar)
 $ErrorActionPreference = 'Stop'
 $Fuente = Join-Path $Raiz 'fuente\Synergos.CMS'
 $Staging = Join-Path $Raiz 'staging'
@@ -127,6 +129,13 @@ foreach ($app in $apps) {
     [IO.File]::WriteAllText("$dst\web.config", (New-WebConfig $app), (New-Object Text.UTF8Encoding($false)))
     Remove-Item $offline -ErrorAction SilentlyContinue
     Say "desplegado $($app.nombre)"
+}
+
+# 4b. El import del despliegue, como importar-schema.sh en el servidor
+if (-not $SinImportar -and ($apps | Where-Object { $_.nombre -eq 'web' })) {
+    Say 'importando el esquema y lo nuevo del contenido (importar.ps1)'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File "$Fuente\tools\iis\importar.ps1" -Raiz $Raiz | ForEach-Object { Say "   $_" }
+    if ($LASTEXITCODE) { throw "El import del despliegue fallo: ver $Raiz\logs\importar" }
 }
 
 # 5. Que cada una conteste

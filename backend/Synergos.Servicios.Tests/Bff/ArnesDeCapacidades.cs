@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Synergos.CMS.Tests.Bff;
 
@@ -59,6 +60,22 @@ public sealed class ArnesDeCapacidades : IHttpClientFactory, IDisposable
     private readonly Dictionary<string, Func<HttpClient>> _hosts = new(StringComparer.Ordinal);
     private readonly List<IDisposable> _aDisponer = new();
     private readonly List<string> _raices = new();
+    private readonly TimeProvider? _reloj;
+
+    /// <summary>Un arnés con el reloj de cada capacidad: el del sistema.</summary>
+    public ArnesDeCapacidades()
+    {
+    }
+
+    /// <summary>
+    /// Un arnés cuyas capacidades leen la hora de <paramref name="reloj"/> en vez de la del sistema.
+    /// </summary>
+    /// <remarks>
+    /// Un test que aparta una ventana con fecha fija la ve caer en el pasado el día que el calendario la alcanza: la
+    /// capacidad la rechaza por <c>window_in_the_past</c> contra el reloj real (pasó el 2026-12-01). Con el reloj del test,
+    /// la fecha de la ventana y el «ahora» de la capacidad son los del mismo calendario.
+    /// </remarks>
+    public ArnesDeCapacidades(TimeProvider reloj) => _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
 
     /// <summary>
     /// Levanta la capacidad <paramref name="capacidad"/>, cuyo ensamblado se localiza por
@@ -106,7 +123,15 @@ public sealed class ArnesDeCapacidades : IHttpClientFactory, IDisposable
                 b.UseSetting($"{capacidad}:Storage:Root", raiz);
                 b.UseSetting($"{capacidad}:ApiKey", Llave);
                 foreach (var (clave, valor) in ajustes) b.UseSetting(clave, valor);
-                if (reloj is not null) b.ConfigureTestServices(s => s.AddSingleton(reloj));
+                // El reloj de ESTA capacidad (D-011-R2) o, si no, el del arnés (tanda 84): el del test reemplaza al del sistema.
+                if ((reloj ?? _reloj) is { } suyo)
+                {
+                    b.ConfigureTestServices(s =>
+                    {
+                        s.RemoveAll<TimeProvider>();
+                        s.AddSingleton(suyo);
+                    });
+                }
             });
 
         // `CreateClient()` es lo que de verdad arranca el host; sin esto el fallo aparecería más
