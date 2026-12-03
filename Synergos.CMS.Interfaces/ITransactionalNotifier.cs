@@ -27,6 +27,10 @@ public static class NotificationTypes
     public const string SaludResultadoLiberado = "salud.resultado.liberado";
     public const string SaludRenovacionRespondida = "salud.renovacion.respondida";
     public const string SaludMensajeRespondido = "salud.mensaje.respondido";
+
+    // Hoteles por la directa (006-viajes-hoteles, D-006-H2): el correo trae el enlace firmado a «Mi reserva».
+    public const string HotelReservationConfirmed = "hotel.reservation.confirmed";
+    public const string HotelReservationCancelled = "hotel.reservation.cancelled";
 }
 
 /// <summary>

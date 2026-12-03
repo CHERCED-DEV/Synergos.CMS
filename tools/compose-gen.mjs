@@ -709,6 +709,11 @@ services:
       # ponerla en el .env del servidor no llegaba al contenedor: una clave que nadie lee.
       Synergos__Eventos__Ticket__SigningSecret: \${SYNERGOS_EVENTOS_TICKET_SECRET:-}
 
+      # Su gemelo de Hoteles (D-006-H2): el secreto con que se firma la llave del enlace de «Mi reserva».
+      # El mismo trato —vacio no es "no firmar": el host genera la llave y la guarda cifrada en
+      # cms-dpkeys—, y por la misma razon se pone en el .env para poder rotarla.
+      Synergos__Viajes__Reserva__SigningSecret: \${SYNERGOS_VIAJES_RESERVA_SECRET:-}
+
       # Y contra quien se reserva un viaje (HU #36 + #40). Cruza las DOS vias: la
       # reserva de hotel y el carrito multi-producto, que pide confirmacion
       # PARCIAL y ordena la devolucion de lo que no se cumplio. Encenderlo exige
