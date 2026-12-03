@@ -3185,8 +3185,13 @@
       ],
       "claves": [
         "Booking.Slot.Alternative",
+        "Booking.Slot.Back",
         "Booking.Slot.Cancel",
+        "Booking.Slot.CancelQuestion",
+        "Booking.Slot.CancelUntil",
+        "Booking.Slot.CancelYes",
         "Booking.Slot.Cancelled",
+        "Booking.Slot.CancelledDone",
         "Booking.Slot.Check",
         "Booking.Slot.Checking",
         "Booking.Slot.Confirm",
@@ -3194,6 +3199,7 @@
         "Booking.Slot.Day",
         "Booking.Slot.Defaults.Heading",
         "Booking.Slot.Duration",
+        "Booking.Slot.Errors.AlreadyCancelled",
         "Booking.Slot.Errors.Busy",
         "Booking.Slot.Errors.Expired",
         "Booking.Slot.Errors.Generic",
@@ -3202,6 +3208,7 @@
         "Booking.Slot.Errors.Past",
         "Booking.Slot.Errors.Payment",
         "Booking.Slot.Errors.Taken",
+        "Booking.Slot.Errors.TooLate",
         "Booking.Slot.Full",
         "Booking.Slot.HeldUntil",
         "Booking.Slot.ManageWithBusiness",
@@ -3210,13 +3217,17 @@
         "Booking.Slot.NoBookings",
         "Booking.Slot.NoTimesLeft",
         "Booking.Slot.NotConfigured",
+        "Booking.Slot.NothingCharged",
         "Booking.Slot.Number",
         "Booking.Slot.PastBookings",
         "Booking.Slot.Pending",
         "Booking.Slot.Quoting",
+        "Booking.Slot.RefundAll",
+        "Booking.Slot.Refunded",
         "Booking.Slot.Reserve",
         "Booking.Slot.Service",
         "Booking.Slot.SignIn",
+        "Booking.Slot.States.Cancelled",
         "Booking.Slot.States.Compensated",
         "Booking.Slot.States.Compensating",
         "Booking.Slot.States.CompensationFailed",
@@ -3285,7 +3296,8 @@
             "Friday"
           ],
           "abre": "08:00",
-          "cierra": "18:00"
+          "cierra": "18:00",
+          "plazoCancelacionHoras": 24
         },
         "servicios": [
           {
@@ -3298,7 +3310,8 @@
               "Friday"
             ],
             "abre": "08:00",
-            "cierra": "18:00"
+            "cierra": "18:00",
+            "plazoCancelacionHoras": 24
           }
         ],
         "enlaceAlternativo": "/booking/reservar/",
@@ -4982,6 +4995,11 @@
         {
           "nombre": "cierra",
           "tipo": "string",
+          "opcional": false
+        },
+        {
+          "nombre": "plazoCancelacionHoras",
+          "tipo": "number",
           "opcional": false
         }
       ]

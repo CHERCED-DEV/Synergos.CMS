@@ -45,7 +45,8 @@ namespace Synergos.CMS.Web.Controllers;
 [Route("api/shop")]
 public sealed class ShopCatalogController : ControllerBase
 {
-    private const string DefaultCollection = "wishlist";
+    /// <summary>La lista de deseos: la misma colección que lee <c>api/lecturas/tienda/colecciones</c> (D-VERT-3.1b).</summary>
+    private const string DefaultCollection = Synergos.CMS.Web.Services.Lecturas.LecturaDeColeccionesDeLaTienda.Deseos;
 
     /// <summary>
     /// Productos por página de la PLP. El tope duro lo pone <c>CatalogSettings.MaxTake</c>

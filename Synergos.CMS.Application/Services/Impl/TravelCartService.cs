@@ -358,6 +358,14 @@ public sealed class TravelCartService : ITravelCartService
         ActionPath: $"/booking/viajes/{order.OrderRef}",
         DedupeKey: $"{NotificationTypes.TravelOrderConfirmed}:{order.OrderRef}:{order.Status}");
 
+    /// <summary>
+    /// Si un viaje es de quien lo pide: el correo con que se hizo el checkout es el suyo, sin distinguir mayúsculas. Es la
+    /// regla de «Mis viajes» y la de la lectura genérica de pedidos (D-VERT-3.1b); un correo vacío no es de nadie.
+    /// </summary>
+    public static bool EsDelViajero(string? correoDelViaje, string? correo)
+        => !string.IsNullOrWhiteSpace(correo)
+            && string.Equals(correoDelViaje, correo.Trim(), StringComparison.OrdinalIgnoreCase);
+
     public async Task<IReadOnlyList<TravelOrder>> GetTripsAsync(string travelerEmail, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(travelerEmail))
@@ -367,7 +375,7 @@ public sealed class TravelCartService : ITravelCartService
 
         var email = travelerEmail.Trim();
         var matches = (await LoadAllAsync(cancellationToken))
-            .Where(o => string.Equals(o.GuestEmail, email, StringComparison.OrdinalIgnoreCase))
+            .Where(o => EsDelViajero(o.GuestEmail, email))
             .OrderByDescending(o => o.CreatedAt)
             .ToList();
 

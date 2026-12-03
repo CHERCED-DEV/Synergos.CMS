@@ -38,10 +38,13 @@ public sealed record ReservaProps(
 /// <param name="Dias">Los días que se atiende, en inglés (<c>Monday</c>…), como los lee la agenda.</param>
 /// <param name="Abre">Desde qué hora (<c>HH:mm</c>).</param>
 /// <param name="Cierra">Hasta qué hora (<c>HH:mm</c>).</param>
+/// <param name="PlazoCancelacionHoras">Hasta cuántas horas antes del inicio se cancela en línea y se devuelve todo (D-011-R2,
+/// política B); la agenda lo hace cumplir con este mismo número. 0: hasta el inicio.</param>
 public sealed record ServicioReservable(
     string Id,
     string Nombre,
     int DuracionMinutos,
     IReadOnlyList<string> Dias,
     string Abre,
-    string Cierra);
+    string Cierra,
+    int PlazoCancelacionHoras = 0);

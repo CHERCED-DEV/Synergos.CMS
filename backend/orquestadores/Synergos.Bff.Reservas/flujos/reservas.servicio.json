@@ -10,13 +10,14 @@
     "hasta": "instante"
   },
   "salida": ["servicio", "ventana", "total", "vence"],
+  "para_lo_posterior": ["cobroId", "total", "ventana", "reservaId", "recordatorioId"],
   "lecturas": {
     "disponibilidad": { "entrada": ["servicio", "desde", "hasta"], "pasos": ["hallar", "franjas"], "salida": ["franjas"] }
   },
   "efimera": { "cerrar": ["contacto"] },
   "fases": {
     "abrir": ["lineas", "cotizar", "desglose", "hallar", "apartar", "autorizar"],
-    "cerrar": ["capturar", "confirmar", "avisar"]
+    "cerrar": ["capturar", "confirmar", "avisar", "momento", "recordar"]
   },
   "pasos": {
     "lineas": { "tipo": "forma.una-linea", "lee": ["servicio"], "escribe": ["aCotizar"] },
@@ -76,7 +77,22 @@
       "lee": ["cliente", "contacto", "total"],
       "llave": "avisar",
       "plantilla": "reservas.servicio.confirmada",
+      "valores": ["ventana"],
       "al_fallar": "seguir"
+    },
+    "momento": {
+      "tipo": "notifications.momento-antes",
+      "lee": ["ventana"],
+      "escribe": ["recordarEn"]
+    },
+    "recordar": {
+      "tipo": "notifications.recordar",
+      "lee": ["cliente", "contacto", "recordarEn"],
+      "escribe": ["recordatorioId"],
+      "llave": "recordatorio",
+      "plantilla": "reservas.servicio.recordatorio",
+      "valores": ["ventana"],
+      "omitir_si_falta": "recordarEn"
     }
   }
 }

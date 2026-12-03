@@ -1,0 +1,20 @@
+{
+  "clave": "muestra.aviso-al-abrir",
+  "entrada": ["paciente", "total"],
+  "tipos": {
+    "paciente": { "de": "sujeto" },
+    "total": "dinero",
+    "contacto": { "de": "contacto" }
+  },
+  "salida": ["total"],
+  "efimera": { "abrir": ["contacto"] },
+  "fases": { "abrir": ["avisar", "anotar", "cae"] },
+  "pasos": {
+    "avisar": {
+      "tipo": "notifications.avisar", "lee": ["paciente", "contacto", "total"], "llave": "avisar",
+      "plantilla": "muestra.aviso-al-abrir", "al_fallar": "seguir"
+    },
+    "anotar": { "tipo": "audit.anotar", "lee": ["paciente"], "llave": "audit", "accion": "muestra.aviso.abrir" },
+    "cae": { "tipo": "muestra.cae-a-pedido", "lee": ["paciente"] }
+  }
+}

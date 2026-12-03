@@ -118,14 +118,18 @@ public static class MapeoDeFlujos
         var personal = def.EsDePersonal;
         var datos = EsquemaDeDatos(f);
         var conNegocio = def.Entrada.Any(n => def.Tipos![n].Origen == OrigenDelValor.Negocio);
-        var cuerpoDeAbrir = EsquemaDelCuerpo(f, def.Entrada);
+        // Lo efímero de la fase que abre (NN-27 del núcleo, D-011-R2): lo lee como lo de las fases que continúan, y declara la
+        // cabecera del contacto para que la puerta la mande. Sin efímera en «abrir», abrir queda como estaba.
+        var efimeraDeAbrir = def.EfimeraDe(abre);
+        var conContactoAlAbrir = efimeraDeAbrir.Any(n => def.Tipos![n].Origen == OrigenDelValor.Contacto);
+        var cuerpoDeAbrir = EsquemaDelCuerpo(f, [.. def.Entrada, .. efimeraDeAbrir]);
 
         var abrir = app.MapPost($"/v1/flujos/{clave}", async Task<Results<Created<RespuestaDeFlujo>, ProblemHttpResult>> (
             JsonElement cuerpo, HttpRequest http, CancellationToken ct) =>
         {
             if (!IdempotencyHeader.TryRead(http, origen, out var llave, out var falta)) return falta!;
             var entrada = new FlowContext();
-            if (Leer(f, http, cuerpo, def.Entrada, entrada) is { } mala) return mala;
+            if (Leer(f, http, cuerpo, [.. def.Entrada, .. efimeraDeAbrir], entrada) is { } mala) return mala;
 
             var r = await f.Fachada.AbrirAsync(llave.Value, entrada.Get<Ref>(f.Binding.Sujeto), entrada, ct);
             return r.Map(s => Respuesta(f, s)).ToCreated(s => $"/v1/flujos/{clave}/{s.Id}");
@@ -133,6 +137,7 @@ public static class MapeoDeFlujos
           .ConCabeceraDeLaPuerta(CabecerasDeLaPuerta.Sujeto, requerida: true)
           .WithMetadata(new ContratoDeLaOperacion(nombre, cuerpoDeAbrir, datos));
         if (conNegocio) abrir.ConCabeceraDeLaPuerta(CabecerasDeLaPuerta.Negocio, requerida: true);
+        if (conContactoAlAbrir) abrir.ConCabeceraDeLaPuerta(CabecerasDeLaPuerta.Contacto);
         Marcar(abrir, clave, abre, personal);
 
         if (SeAnticipa(f))

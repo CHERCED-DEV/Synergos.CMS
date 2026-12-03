@@ -4,7 +4,12 @@
     coordinador sin render que la lleva a la puerta. La CLAVE la pone el servidor, no el bundle, y
     CoordinadorDelFlujoEnLasVistasTests la cruza con la tabla de la puerta y con Synergos:Puerta:Flujos. El style
     en línea es para antes de que el bundle defina la etiqueta.
+
+    Dentro, el de cancelar una reserva ya confirmada (D-011-R2, reservas.cancelacion): un flujo posterior a la reserva, en el
+    mismo orquestador. Cada coordinador atiende sólo su flujo, y sin él la reserva no ofrece cancelar una confirmada.
 *@
 <synergos-flujo flujo="reservas.servicio" style="display:contents">
-    @await Html.PartialAsync("SynHost/Reserva", Model.Content)
+    <synergos-flujo flujo="reservas.cancelacion" style="display:contents">
+        @await Html.PartialAsync("SynHost/Reserva", Model.Content)
+    </synergos-flujo>
 </synergos-flujo>

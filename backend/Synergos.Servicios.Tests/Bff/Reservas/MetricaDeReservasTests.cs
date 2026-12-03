@@ -13,8 +13,9 @@ namespace Synergos.CMS.Tests.Bff.Reservas;
 /// <para><b>Flujo</b> = el arranque, la definición, la configuración y el proyecto: la meta es ≤ 60 líneas de C# y
 /// ≤ 4 ficheros. <b>Interino</b> = el paso de dominio que espera una pieza del núcleo: hoy ninguno (el de NR-1 y el de
 /// NB-1, <c>reservas.duracion</c>, se retiraron al llegar la clase en la definición y la franja en la agenda). <b>Oferta</b> =
-/// el código del vertical que la oferta genérica (P12, NB-8) retirará. Un fichero nuevo del orquestador que no
-/// esté en ninguna de las tres listas es rojo: no puede crecer sin decir de quién es.</para>
+/// el código del vertical que la oferta genérica (P12, NB-8) retirará. <b>Posterior</b> = los flujos que vienen después de
+/// la reserva (D-011-R2, <c>reservas.cancelacion</c>): sólo su definición, sin una línea de C#. Un fichero nuevo del
+/// orquestador que no esté en ninguna de las cuatro listas es rojo: no puede crecer sin decir de quién es.</para>
 /// </remarks>
 public sealed class MetricaDeReservasTests(ITestOutputHelper salida)
 {
@@ -22,6 +23,7 @@ public sealed class MetricaDeReservasTests(ITestOutputHelper salida)
         ["Program.cs", "flujos/reservas.servicio.json", "appsettings.json", "Synergos.Bff.Reservas.csproj"];
 
     private static readonly string[] Interinos = [];
+    private static readonly string[] Posteriores = ["flujos/reservas.cancelacion.json"];
 
     private static readonly string[] DeLaOferta =
         ["Domain/OfertaDeReservas.cs", "Endpoints/OfertasEndpoints.cs", "Clients/CapacidadesDeLaOferta.cs", "Contracts/OfertaContracts.cs"];
@@ -41,7 +43,7 @@ public sealed class MetricaDeReservasTests(ITestOutputHelper salida)
             .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(DelFlujo.Concat(Interinos).Concat(DeLaOferta).Order(StringComparer.Ordinal), enDisco);
+        Assert.Equal(DelFlujo.Concat(Interinos).Concat(DeLaOferta).Concat(Posteriores).Order(StringComparer.Ordinal), enDisco);
     }
 
     [Fact]
@@ -50,9 +52,12 @@ public sealed class MetricaDeReservasTests(ITestOutputHelper salida)
         var flujo = Lineas(DelFlujo);
         var interino = Lineas(Interinos);
         var oferta = Lineas(DeLaOferta);
+        var posterior = Lineas(Posteriores);
 
-        salida.WriteLine($"MEDIDA: flujo {flujo} líneas en {DelFlujo.Length} ficheros; interino {interino}; oferta (P12) {oferta}.");
+        salida.WriteLine($"MEDIDA: flujo {flujo} líneas en {DelFlujo.Length} ficheros; interino {interino}; oferta (P12) {oferta}; posteriores {posterior} en {Posteriores.Length}.");
         Assert.True(interino == 0, $"Hay {interino} líneas de pasos interinos y no espera ninguna pieza del núcleo.");
+        Assert.True(posterior == 0, $"Los flujos posteriores llevan {posterior} líneas de C# y sólo se declaran.");
+        Assert.All(Posteriores, f => Assert.EndsWith(".json", f, StringComparison.Ordinal));
         Assert.True(flujo <= 60, $"El C# propio del flujo son {flujo} líneas y la meta es ≤ 60.");
         Assert.True(DelFlujo.Length <= 4, $"Declarar el flujo tocó {DelFlujo.Length} ficheros y la meta es ≤ 4.");
     }
