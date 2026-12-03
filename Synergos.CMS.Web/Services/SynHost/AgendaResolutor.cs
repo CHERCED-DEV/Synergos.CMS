@@ -9,7 +9,6 @@ using Synergos.CMS.Web.Controllers;
 using Synergos.CMS.Web.Services.Reservas;
 using Umbraco.Cms.Core.Dictionary;
 using Umbraco.Cms.Core.Models.PublishedContent;
-using Umbraco.Cms.Core.Web;
 
 namespace Synergos.CMS.Web.Services.SynHost;
 
@@ -29,7 +28,6 @@ public sealed class AgendaResolutor : IResolutorSynHost<AgendaProps>
     private readonly INegocioDelSitio<NegocioDeReserva> _negocio;
     private readonly IPuertaDeLosFlujos _puerta;
     private readonly IOptions<ListadosSettings> _listados;
-    private readonly IUmbracoContextAccessor _contexto;
     private readonly IFichasReservablesDelSitio _fichas;
     private readonly IMemberAccessGate _sesion;
     private readonly IOptionsMonitor<PuertaSettings> _ajustesDeLaPuerta;
@@ -38,7 +36,7 @@ public sealed class AgendaResolutor : IResolutorSynHost<AgendaProps>
 
     public AgendaResolutor(
         IPublishedValueFallback fallback, INegocioDelSitio<NegocioDeReserva> negocio, IPuertaDeLosFlujos puerta,
-        IOptions<ListadosSettings> listados, IUmbracoContextAccessor contexto, IFichasReservablesDelSitio fichas,
+        IOptions<ListadosSettings> listados, IFichasReservablesDelSitio fichas,
         IMemberAccessGate sesion, IOptionsMonitor<PuertaSettings> ajustesDeLaPuerta, ILogger<AgendaResolutor> log,
         ICultureDictionaryFactory? diccionarios = null)
     {
@@ -46,7 +44,6 @@ public sealed class AgendaResolutor : IResolutorSynHost<AgendaProps>
         _negocio = negocio;
         _puerta = puerta;
         _listados = listados;
-        _contexto = contexto;
         _fichas = fichas;
         _sesion = sesion;
         _ajustesDeLaPuerta = ajustesDeLaPuerta;
@@ -57,10 +54,7 @@ public sealed class AgendaResolutor : IResolutorSynHost<AgendaProps>
     public ElementoResuelto<AgendaProps> Resolver(IPublishedElement elemento)
     {
         var editor = new LectorDelEditor(elemento, _fallback, _log);
-        var pagina = _contexto.TryGetUmbracoContext(out var contexto) ? contexto.PublishedRequest?.PublishedContent : null;
-        var servicios = pagina is null
-            ? []
-            : _fichas.De(pagina).Select(f => ServiciosReservables.De(f, _fallback, _log)).OfType<ServicioReservable>().ToList();
+        var servicios = _fichas.DeLaPeticion().Select(f => ServiciosReservables.De(f, _fallback, _log)).OfType<ServicioReservable>().ToList();
 
         var props = new AgendaProps(
             Heading: editor.Texto("heading"),

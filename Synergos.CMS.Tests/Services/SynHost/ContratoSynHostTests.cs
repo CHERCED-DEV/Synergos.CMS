@@ -82,6 +82,12 @@ public sealed class ContratoSynHostTests
                     ("abre", "08:00"), ("cierra", "18:00"), ("plazoCancelacionHoras", 24))),
                 ("enlaceAlternativo", ElementoFalso.Enlace("/booking/reservar/", "Escríbenos")),
             },
+            // 011-booking-reserva (D-011-R3): la agenda del día del personal; sus servicios son los del sitio de la petición.
+            ["agenda"] = new (string, object?)[]
+            {
+                ("heading", "Agenda del día"),
+                ("subheading", "Las reservas de hoy, al día"),
+            },
             // La configuración de negocio no es del editor: sale de NegocioBase (ADR 0137).
             ["eventos"] = new (string, object?)[]
             {
@@ -915,6 +921,7 @@ public sealed class ContratoSynHostTests
     private static ServiceProvider Proveedor()
         => FuentesDeMuestra(ConNegocioBase(new ServiceCollection()))
             .AddSingleton<IPuertaDeLosFlujos>(new PuertaSinDestino())
+            .AddSingleton(Substitute.For<IMemberAccessGate>())
             .AddSingleton(Substitute.For<Umbraco.Cms.Core.Web.IUmbracoContextAccessor>())
             .AddSingleton<Synergos.CMS.Web.Services.Reservas.IFichasReservablesDelSitio>(new SitioSinFichas())
             .Configure<Synergos.CMS.Application.Configuration.PuertaSettings>(_ => { })
@@ -1028,6 +1035,14 @@ public sealed class ContratoSynHostTests
     {
         public IReadOnlyList<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent> De(
             Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent pagina) => [];
+
+        /// <summary>La agenda (D-011-R3) sí encuentra un servicio en el sitio de la petición: viaja en la muestra.</summary>
+        public IReadOnlyList<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent> DeLaPeticion() =>
+        [
+            ElementoFalso.Ficha(Guid.Parse("51e3c7f8-96f8-4458-a650-5adec6126174"), "Masaje terapéutico · 60 min",
+                ("reservable", true), ("duracionMinutos", 60), ("diasDeAtencion", new[] { "lunes", "miércoles", "viernes" }),
+                ("abre", "08:00"), ("cierra", "18:00"), ("plazoCancelacionHoras", 24)),
+        ];
     }
 
     /// <summary>
