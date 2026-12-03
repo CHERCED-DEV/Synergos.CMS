@@ -44,14 +44,15 @@ internal sealed class ReservaDeServicioReal : IDisposable
     /// nulo, el del sistema.</param>
     public ReservaDeServicioReal(
         Func<HttpRequestMessage, string?>? falla = null, IReadOnlyDictionary<string, string>? ajustes = null,
-        ILoggerProvider? registro = null, TimeProvider? reloj = null)
+        ILoggerProvider? registro = null, TimeProvider? reloj = null, bool conRecogida = false)
     {
         var arnes = new ArnesDeCapacidades();
         Capacidades = (reloj is null ? arnes.Levanta<Synergos.Api.Booking.Contracts.HoldResponse>("booking")
                 : arnes.Levanta<Synergos.Api.Booking.Contracts.HoldResponse>("booking", reloj))
             .Levanta<Synergos.Api.Pricing.Contracts.PriceResponse>("pricing")
             .Levanta<Synergos.Api.Payments.Contracts.PaymentResponse>("payments")
-            .Levanta<Synergos.Api.Notifications.Contracts.SaveTemplateRequest>("notifications");
+            .Levanta<Synergos.Api.Notifications.Contracts.SaveTemplateRequest>(
+                "notifications", conRecogida ? [("Notifications:Pickup:Directory", Buzon)] : []);
         PublicarPlantilla().GetAwaiter().GetResult();
 
         IHttpClientFactory fabrica = falla is null ? Capacidades : new ConFallo(Capacidades, falla);
@@ -81,6 +82,9 @@ internal sealed class ReservaDeServicioReal : IDisposable
     public IServiceProvider Servicios => _fabrica.Services;
 
     public SagaEngine<SagaDeFlujo> Sagas => Servicios.GetRequiredService<SagaEngine<SagaDeFlujo>>();
+
+    /// <summary>Con <c>conRecogida</c>, Notifications deja cada correo como <c>.eml</c> aquí: el aviso se verifica abriéndolo.</summary>
+    public string Buzon => Path.Combine(_raiz, "buzon");
 
     /// <summary>La raíz del almacén del orquestador (sus sagas y el rastro de sus ofertas).</summary>
     public string Almacen => Path.Combine(_raiz, "reservas");

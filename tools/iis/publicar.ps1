@@ -156,6 +156,23 @@ foreach ($app in $apps) {
 }
 Say "publicado ${sha}: $($apps.Count - $fallos) de $($apps.Count) contestan"
 
+# 5b. Calentar las paginas de entrada: tras publicar, la primera carga compila sus vistas (medido: 19 s en
+#     /healthcare/equipo/ el 2026-12-02). Mejor que lo pague el despliegue y no la primera persona que entra.
+if ($fallos -eq 0 -and ($apps | Where-Object { $_.nombre -eq 'web' })) {
+    $rutas = '/', '/synergos/', '/tienda/', '/blogs/', '/healthcare/', '/healthcare/equipo/', '/educacion/', '/eventos/',
+             '/booking/', '/propiedades/', '/viajes/', '/hoteles/', '/gobierno/', '/alquiler/'
+    $t0 = Get-Date
+    $lentas = @()
+    foreach ($r in $rutas) {
+        $t1 = Get-Date
+        try { $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 180 -Uri "https://$($plan.dominio)$r" }
+        catch { Say "   calentar $r -> $($_.Exception.Message)" }
+        $s = ((Get-Date) - $t1).TotalSeconds
+        if ($s -gt 5) { $lentas += ('{0} {1:N0} s' -f $r, $s) }
+    }
+    Say ("calentadas {0} paginas en {1:N0} s{2}" -f $rutas.Count, ((Get-Date) - $t0).TotalSeconds, $(if ($lentas) { '; las lentas: ' + ($lentas -join ', ') } else { '' }))
+}
+
 # 6. Lo que las capacidades exigen (plantillas, recursos, precios, definiciones): como el
 #    servidor tras desplegar. Idempotente: reconcilia con los manifiestos del repo.
 if ($Solo.Count -eq 0 -and $fallos -eq 0) {

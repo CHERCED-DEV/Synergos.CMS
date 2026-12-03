@@ -37,7 +37,8 @@ namespace Synergos.CMS.Web.Controllers;
 [Route("api/realty")]
 public sealed class RealtyController : ControllerBase
 {
-    private const string FavoritesCollection = "favorites";
+    /// <summary>Los inmuebles guardados: la misma colección que lee <c>api/lecturas/propiedades/colecciones</c> (D-VERT-3.1b).</summary>
+    private const string FavoritesCollection = Synergos.CMS.Web.Services.Lecturas.LecturaDeColeccionesDePropiedades.Favoritos;
 
     private readonly IPropertyCatalogProvider _catalog;
     private readonly IVisitSchedulingService _visits;
