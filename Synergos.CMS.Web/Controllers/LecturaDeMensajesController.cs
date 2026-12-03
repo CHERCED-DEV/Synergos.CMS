@@ -46,15 +46,15 @@ public sealed class LecturaDeMensajesController : ControllerBase
         var hilos = new List<HiloDeLaBandeja>();
         foreach (var resumen in await _mensajeria.GetInboxAsync(yo, cancellationToken))
         {
-            if (!contexto.EsDelVertical(resumen.ContextRef))
+            var otro = resumen.Participants.FirstOrDefault(p => !string.Equals(p, yo, StringComparison.OrdinalIgnoreCase))
+                ?? string.Empty;
+            if (!contexto.EsDelVertical(resumen.ContextRef, otro))
             {
                 continue;
             }
 
             // Quien participa sale como lo nombra el vertical: un miembro de Blogs, por su alias y nunca por el correo
             // con que lo guarda la mensajería (012-blogs-social, I4).
-            var otro = resumen.Participants.FirstOrDefault(p => !string.Equals(p, yo, StringComparison.OrdinalIgnoreCase))
-                ?? string.Empty;
             var hilo = await _mensajeria.GetThreadAsync(resumen.ThreadId, cancellationToken);
             var mensajes = new List<MensajeDelHilo>();
             foreach (var m in hilo?.Messages ?? [])
