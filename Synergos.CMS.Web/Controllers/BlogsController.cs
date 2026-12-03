@@ -742,8 +742,8 @@ public sealed class BlogsController : ControllerBase
     // Contexto opaco de los hilos de DM en el IMessagingService genérico.
     private const string DmContext = "dm";
 
-    // Colección de guardados en el IUserCollection genérico.
-    private const string SavedCollection = "saved";
+    // Colección de guardados en el IUserCollection genérico: la misma que lee api/lecturas/blogs/colecciones (D-VERT-3.1b).
+    private const string SavedCollection = Synergos.CMS.Web.Services.Lecturas.LecturaDeColeccionesDeBlogs.Guardados;
 
     // ── La cara pública (012-blogs-social, I0) ─────────────────────
     //

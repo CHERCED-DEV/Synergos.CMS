@@ -185,6 +185,12 @@ public sealed partial class SeamComposer
                 ?? sp.GetRequiredService<ICatalogSource<StayDetail>>(),
             sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue));
 
+        // D-VERT-3.1b, tanda 3 — los viajes en las lecturas genéricas de pedidos (api/lecturas/viajes/pedidos): por
+        // ViajesDelViajero, lo mismo que «Mis viajes» (los del correo de la sesión), sin el nombre ni el correo del checkout.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDePedidos>(sp => new Synergos.CMS.Web.Services.Lecturas.LecturaDePedidosDeViajes(
+            new Synergos.CMS.Web.Services.ViajesDelViajero(sp.GetRequiredService<ITravelCartService>()),
+            sp.GetRequiredService<IPriceFormatter>()));
+
         // D-VERT-3, tanda 2 — los servicios de Booking en las lecturas genéricas (api/lecturas/booking/…): las fichas de la
         // sección cuya marca dice Synergos:Catalog:Scopes:Servicios, con las reglas del listado de esa sección. Singleton la
         // fuente (sólo sostiene accessors, IOptionsMonitor y el logger), Transient la lectura, como las demás.

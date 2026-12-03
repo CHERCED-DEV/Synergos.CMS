@@ -273,6 +273,14 @@ public sealed partial class SeamComposer
             sp.GetRequiredService<IPropertyCatalogProvider>(),
             sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
             sp.GetRequiredService<IPriceFormatter>()));
+
+        // D-VERT-3.1b, tanda 3 — los inmuebles guardados en las lecturas genéricas (api/lecturas/propiedades/colecciones/
+        // favorites): la colección que marca la app, con cada inmueble del catálogo de arriba. Sólo esa colección.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDeColecciones>(sp =>
+            new Synergos.CMS.Web.Services.Lecturas.LecturaDeColeccionesDePropiedades(
+                sp.GetRequiredService<IUserCollection>(),
+                sp.GetServices<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>()));
+
         // Contra qué se aparta la visita (HU #33a), por configuración:
         //   - Stub (default): el motor en proceso. Durabilidad (ADR 0105): los slots apartados
         //     viven tras el store genérico, así que una visita ya agendada sobrevive un reinicio.

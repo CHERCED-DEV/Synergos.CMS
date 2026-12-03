@@ -34,6 +34,7 @@ public sealed class TravelController : ControllerBase
     private readonly IPriceFormatter _priceFormatter;
 
     private readonly IMemberAccessGate _gate;
+    private readonly Synergos.CMS.Web.Services.ViajesDelViajero _viajes;
 
     public TravelController(
         IRoomAvailabilityProvider hotels,
@@ -51,6 +52,7 @@ public sealed class TravelController : ControllerBase
         _stays = stays;
         _priceFormatter = priceFormatter;
         _gate = gate;
+        _viajes = new Synergos.CMS.Web.Services.ViajesDelViajero(cart);
     }
 
 
@@ -65,11 +67,13 @@ public sealed class TravelController : ControllerBase
     // pueda volver a ver y cancelar su reserva. Pedirle sesión rompería la compra de
     // invitado sin cerrar nada.
 
-    /// <summary>Exige sesión; devuelve el correo server-trusted. 401 si es anónimo.</summary>
+    /// <summary>
+    /// Exige sesión; devuelve el correo server-trusted. 401 si es anónimo. Quién viaja y qué viaje es suyo lo decide
+    /// <see cref="Synergos.CMS.Web.Services.ViajesDelViajero"/>, lo mismo que la lectura genérica (D-VERT-3.1b).
+    /// </summary>
     private (IActionResult? denied, string travelerId) RequireTraveler()
     {
-        var email = _gate.CurrentMemberEmail;
-        if (!_gate.IsAuthenticated || string.IsNullOrWhiteSpace(email))
+        if (Synergos.CMS.Web.Services.ViajesDelViajero.Correo(_gate) is not { } email)
         {
             return (Unauthorized(new { error = "Se requiere iniciar sesión." }), string.Empty);
         }
@@ -404,10 +408,10 @@ public sealed class TravelController : ControllerBase
     [HttpGet("trips")]
     public async Task<IActionResult> Trips(CancellationToken cancellationToken)
     {
-        var (denied, traveler) = RequireTraveler();
+        var (denied, _) = RequireTraveler();
         if (denied is not null) { return denied; }
 
-        var trips = await _cart.GetTripsAsync(traveler, cancellationToken);
+        var trips = await _viajes.DelViajeroAsync(_gate, cancellationToken);
         return Ok(new TripsResponse(trips.Select(ToTripDto).ToList()));
     }
 
