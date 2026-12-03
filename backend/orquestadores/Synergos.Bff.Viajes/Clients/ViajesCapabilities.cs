@@ -34,10 +34,12 @@ public sealed class ViajesCapabilities : CapabilityClients
     /// cambiando un número en el navegador. Se cotiza contra la capacidad, y lo que el llamador
     /// mandó —si mandó algo— no se mira.
     /// </remarks>
-    public Task<Result<QuoteDto>> QuoteAsync(IReadOnlyList<Ref> productos, CancellationToken ct)
+    /// <remarks>Cada línea con su cantidad (las noches, los días, los tramos por pasajero; uno por producto), como cotiza
+    /// la puerta (D-006-T).</remarks>
+    public Task<Result<QuoteDto>> QuoteAsync(IReadOnlyList<(Ref Sujeto, int Cantidad)> lineas, CancellationToken ct)
         => Post<QuoteDto>(Pricing, "v1/quotes", new
         {
-            lines = productos.Select(p => new { subjectKind = p.Kind, subjectId = p.Id, quantity = 1 }),
+            lines = lineas.Select(l => new { subjectKind = l.Sujeto.Kind, subjectId = l.Sujeto.Id, quantity = l.Cantidad }),
         }, null, ct);
 
     // ── Booking ─────────────────────────────────────────────────────────────
