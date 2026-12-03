@@ -106,6 +106,20 @@ try {
     if (-not $Ensayo) { Remove-Item $offline -ErrorAction SilentlyContinue }
 }
 
+# El sitio vuelve con la cache en frio: hasta que la reconstruye, la portada sirve "No published content"
+# (visto el 2026-12-03 tras el lote t93). Se espera a que la portada pinte de verdad, hasta 5 minutos.
+if (-not $Ensayo) {
+    $listoSitio = $false
+    for ($i = 0; $i -lt 60 -and -not $listoSitio; $i++) {
+        try {
+            $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 60 -Uri "https://$($plan.dominio)/"
+            $listoSitio = ($r.StatusCode -eq 200 -and $r.Content -notmatch 'No published content')
+        } catch { }
+        if (-not $listoSitio) { Start-Sleep -Seconds 5 }
+    }
+    Write-Output $(if ($listoSitio) { 'el sitio volvio y la portada pinta' } else { 'AVISO: la portada no pinto en 5 minutos; mirar umbraco\Logs' })
+}
+
 $resumen = Select-String -Path $Log -Pattern 'uSync Import: \d+ handlers, processed \d+ items, \d+ changes' | Select-Object -Last 1
 $errores = @(Select-String -Path $Log -Pattern ' ERR\]').Count
 $avisos = @(Select-String -Path $Log -Pattern ' WRN\]')
