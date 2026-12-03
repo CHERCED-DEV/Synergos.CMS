@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Synergos.CMS.Application.Configuration;
+using Synergos.CMS.Application.Services.Impl;
 using Synergos.CMS.Interfaces;
 using Synergos.CMS.Web.Services;
 
@@ -49,6 +50,9 @@ public sealed class BookingController : ControllerBase
     /// <summary>El catálogo de estadías: de él salen las habitaciones de una estadía al buscar con <c>stay</c>.</summary>
     private readonly IStayContentProvider? _stays;
 
+    // La llave del enlace de «Mi reserva» (D-006-H2). Sin ella registrada, leer y cancelar no abren nada: falla cerrado.
+    private readonly ILlaveDeLaReserva? _llaves;
+
     public BookingController(
         IRoomAvailabilityProvider availability,
         IHotelBookingService booking,
@@ -57,7 +61,8 @@ public sealed class BookingController : ControllerBase
         ILogger<BookingController> logger,
         TimeProvider? reloj = null,
         Microsoft.Extensions.Options.IOptions<ListadosSettings>? listados = null,
-        IStayContentProvider? stays = null)
+        IStayContentProvider? stays = null,
+        ILlaveDeLaReserva? llaves = null)
     {
         _availability = availability;
         _booking = booking;
@@ -67,6 +72,7 @@ public sealed class BookingController : ControllerBase
         _reloj = reloj ?? TimeProvider.System;
         _zona = listados?.Value.Zona() ?? TimeZoneInfo.Utc;
         _stays = stays;
+        _llaves = llaves;
     }
 
     // ── 1. Search ──────────────────────────────────────────────────
@@ -360,15 +366,26 @@ public sealed class BookingController : ControllerBase
         [FromBody] CancelRequest? request,
         CancellationToken cancellationToken)
     {
-        if (request is null || string.IsNullOrWhiteSpace(request.ReservationId))
+        if (request is null)
         {
-            return BadRequest(new { error = "ReservationId es requerido." });
+            return BadRequest(new { error = "Cuerpo de la solicitud requerido." });
         }
 
-        var cancelacion = await _booking.CancelAsync(request.ReservationId, request.Reason, cancellationToken);
+        // Cancelar mueve el reembolso: sólo con la llave de ESA reserva (D-006-H2). El id que se cancela es el que sale de
+        // la llave; el `reservationId` del cuerpo, si viene, sólo tiene que coincidir y no decide nada.
+        if (await AbrirAsync(request.Llave, request.ReservationId, cancellationToken) is not { } reserva)
+        {
+            return NoEncontrada();
+        }
+        if (Hoy() >= reserva.CheckOut)
+        {
+            return Conflict(new { error = "La estadía ya terminó: la reserva ya no se puede cancelar." });
+        }
+
+        var cancelacion = await _booking.CancelAsync(reserva.Id, request.Reason, cancellationToken);
         if (cancelacion is null)
         {
-            return NotFound(new { error = $"Reserva '{request.ReservationId}' no encontrada." });
+            return NoEncontrada();
         }
 
         // Si el reembolso salió mal se grita desde acá, que es donde hay logger. La reserva YA
@@ -392,23 +409,95 @@ public sealed class BookingController : ControllerBase
             PenaltyAmount: cancelacion.PenaltyAmount,
             PenaltyFormatted: _priceFormatter.Format(cancelacion.PenaltyAmount, cancelacion.Reservation.Currency),
             PolicyDescription: cancelacion.PolicyDescription,
-            RefundStatus: cancelacion.RefundStatus));
+            RefundStatus: cancelacion.RefundStatus,
+            RefundedFormatted: _priceFormatter.Format(
+                DevolucionDeLaReserva.De(
+                    cancelacion.Reservation.TotalPrice,
+                    new CancellationOutcome(cancelacion.Refundable, cancelacion.PenaltyAmount, cancelacion.PolicyDescription)).Devuelto,
+                cancelacion.Reservation.Currency)));
     }
 
     // ── 5. Get ─────────────────────────────────────────────────────
+    // Con la llave de ESA reserva (D-006-H2): sin llave, o con la de otra, 404 —no 403, para no confirmar que el id existe—.
     [HttpGet("{reservationId}")]
-    public async Task<IActionResult> Get(string reservationId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Get(string reservationId, [FromQuery] string? llave, CancellationToken cancellationToken)
+        => await AbrirAsync(llave, reservationId, cancellationToken) is { } reserva
+            ? Ok(MapReservation(reserva))
+            : NoEncontrada();
+
+    // ── 6. Mi reserva ──────────────────────────────────────────────
+    // Lo que enseña la página del enlace del correo (D-006-H2): la reserva que abre la llave, y si se puede cancelar HOY,
+    // con lo que se devolvería y lo que se retendría —antes de cancelar, no después—.
+    [HttpGet("mi-reserva")]
+    public async Task<IActionResult> MiReserva([FromQuery] string? llave, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(reservationId))
+        if (await AbrirAsync(llave, null, cancellationToken) is not { } reserva)
         {
-            return BadRequest(new { error = "ReservationId es requerido." });
+            return NoEncontrada();
         }
 
-        var reservation = await _booking.GetAsync(reservationId, cancellationToken);
-        return reservation is null
-            ? NotFound(new { error = $"Reserva '{reservationId}' no encontrada." })
-            : Ok(MapReservation(reservation));
+        var hoy = Hoy();
+        var politica = _cancellationPolicy.Evaluate(reserva.RatePlanCode, reserva.CheckIn, hoy);
+        var devolucion = DevolucionDeLaReserva.De(reserva.TotalPrice, politica);
+        string? motivo = reserva.Status switch
+        {
+            ReservationStatus.Cancelled => "La reserva ya está cancelada.",
+            ReservationStatus.Confirmed when hoy >= reserva.CheckOut => "La estadía ya terminó.",
+            ReservationStatus.Confirmed => null,
+            _ => "La reserva no está confirmada.",
+        };
+        string? estadia = null;
+        if (_stays is not null
+            && await _stays.GetStayAsync(reserva.RoomTypeCode, cancellationToken) is { } stay
+            && stay.RoomTypeCodes.Contains(reserva.RoomTypeCode, StringComparer.OrdinalIgnoreCase))
+        {
+            estadia = stay.Name;
+        }
+
+        return Ok(new MiReservaResponse(
+            ReservationId: reserva.Id,
+            Status: reserva.Status.ToString(),
+            StayName: estadia,
+            RoomTypeCode: reserva.RoomTypeCode,
+            RatePlanCode: reserva.RatePlanCode,
+            CheckIn: reserva.CheckIn,
+            CheckOut: reserva.CheckOut,
+            GuestName: reserva.GuestName,
+            TotalPrice: reserva.TotalPrice,
+            TotalPriceFormatted: _priceFormatter.Format(reserva.TotalPrice, reserva.Currency),
+            Currency: reserva.Currency,
+            Cancelacion: new MiReservaCancelacion(
+                Puede: motivo is null,
+                Reembolsable: politica.Refundable,
+                Politica: politica.Description,
+                Devuelto: devolucion.Devuelto,
+                DevueltoFormateado: _priceFormatter.Format(devolucion.Devuelto, reserva.Currency),
+                Retenido: devolucion.Retenido,
+                RetenidoFormateado: _priceFormatter.Format(devolucion.Retenido, reserva.Currency),
+                Motivo: motivo)));
     }
+
+    /// <summary>
+    /// La reserva que abre <paramref name="llave"/>. El id SALE de la llave (la guarda va en el uso: ningún camino lee ni
+    /// cancela por un id que mande el llamador); el que venga en la ruta o en el cuerpo sólo tiene que coincidir.
+    /// </summary>
+    private async Task<Reservation?> AbrirAsync(string? llave, string? idDelLlamador, CancellationToken cancellationToken)
+    {
+        if (_llaves?.Abrir(llave) is not { } id)
+        {
+            return null;
+        }
+        if (!string.IsNullOrWhiteSpace(idDelLlamador) && !string.Equals(id, idDelLlamador.Trim(), StringComparison.Ordinal))
+        {
+            return null;
+        }
+        return await _booking.GetAsync(id, cancellationToken);
+    }
+
+    private NotFoundObjectResult NoEncontrada() => NotFound(new { error = "Reserva no encontrada." });
+
+    /// <summary>«Hoy» en el sitio, como la política de cancelación cuenta los días.</summary>
+    private DateOnly Hoy() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_reloj.GetUtcNow(), _zona).DateTime);
 
     // ── Helpers ────────────────────────────────────────────────────
 
@@ -545,7 +634,37 @@ public sealed class BookingController : ControllerBase
     public sealed record PayRequest(string ReservationId);
 
     /// <summary>POST /api/booking/cancel — la reserva a liberar + motivo.</summary>
-    public sealed record CancelRequest(string ReservationId, string? Reason);
+    /// <param name="ReservationId">Opcional: si viene, tiene que ser la reserva de <paramref name="Llave"/>. No decide nada.</param>
+    /// <param name="Reason">Por qué se cancela, para el rastro.</param>
+    /// <param name="Llave">La llave del enlace de «Mi reserva» (D-006-H2): es lo que abre la reserva.</param>
+    public sealed record CancelRequest(string? ReservationId, string? Reason, string? Llave = null);
+
+    /// <summary>Si la reserva se puede cancelar hoy y qué se devolvería (D-006-H2).</summary>
+    /// <param name="Motivo">Por qué no se puede, o <c>null</c> si se puede.</param>
+    public sealed record MiReservaCancelacion(
+        bool Puede,
+        bool Reembolsable,
+        string Politica,
+        decimal Devuelto,
+        string DevueltoFormateado,
+        decimal Retenido,
+        string RetenidoFormateado,
+        string? Motivo);
+
+    /// <summary>La reserva que enseña «Mi reserva» (D-006-H2).</summary>
+    public sealed record MiReservaResponse(
+        string ReservationId,
+        string Status,
+        string? StayName,
+        string RoomTypeCode,
+        string RatePlanCode,
+        DateOnly CheckIn,
+        DateOnly CheckOut,
+        string GuestName,
+        decimal TotalPrice,
+        string TotalPriceFormatted,
+        string Currency,
+        MiReservaCancelacion Cancelacion);
 
     // ── Response DTOs (JSON estable para la UI) ─────────────────────
 
@@ -633,5 +752,6 @@ public sealed class BookingController : ControllerBase
         decimal PenaltyAmount,
         string PenaltyFormatted,
         string PolicyDescription,
-        string? RefundStatus = null);
+        string? RefundStatus = null,
+        string? RefundedFormatted = null);
 }
