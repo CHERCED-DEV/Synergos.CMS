@@ -151,6 +151,41 @@ public sealed class StubSavedSearchService : ISavedSearchService
         var found = await LoadCriteriaAsync(id, cancellationToken).ConfigureAwait(false)
             ?? throw new ArgumentException($"Búsqueda '{id}' no encontrada.", nameof(searchId));
 
+        return await MatchesAsync(id, found, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<SavedSearchMatches?> GetMatchesForOwnerAsync(
+        string owner,
+        string searchId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(owner) || string.IsNullOrWhiteSpace(searchId))
+        {
+            return null;
+        }
+
+        var id = searchId.Trim();
+        var criterios = await CriteriosDelDuenoAsync(owner.Trim(), id, cancellationToken).ConfigureAwait(false);
+        return criterios is null ? null : await MatchesAsync(id, criterios, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Los criterios de la búsqueda <paramref name="id"/> entre las de <paramref name="owner"/>.</summary>
+    private async Task<PropertyQuery?> CriteriosDelDuenoAsync(string owner, string id, CancellationToken cancellationToken)
+    {
+        foreach (var item in await _collection.GetAsync(owner, CollectionName, cancellationToken).ConfigureAwait(false))
+        {
+            if (TryParse(item.Owner, item.ItemRef, item.AddedAt, out var saved, out _)
+                && string.Equals(saved.Id, id, StringComparison.Ordinal))
+            {
+                return saved.Criteria;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<SavedSearchMatches> MatchesAsync(string id, PropertyQuery found, CancellationToken cancellationToken)
+    {
         var result = await _catalog.SearchAsync(found, cancellationToken);
         // Alerta simulada: los destacados cuentan como "novedad" que cumple la búsqueda;
         // si no hay destacados, el conteo es el total de matches (el adapter real diffea
