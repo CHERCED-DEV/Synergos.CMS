@@ -46,6 +46,48 @@ public sealed record ParadaDelViaje(
 
     /// <summary>Los días (o noches) que cubre un periodo, al menos uno.</summary>
     public static int Dias(DateTimeOffset inicio, DateTimeOffset fin) => Math.Max(1, (int)Math.Ceiling((fin - inicio).TotalDays));
+
+    /// <summary>
+    /// La parada con su forma de cobro —por noche, por día, o por trayecto con sus pasajeros—, o por qué no se puede
+    /// cobrar así. Es LA regla de las marcas: la usan la puerta (<c>viajes.revisar-itinerario</c>) y <c>/v1/trips</c>
+    /// (<see cref="TripFlow"/>), para que los dos caminos coticen el mismo ítem con la misma tarifa del manifiesto.
+    /// </summary>
+    public static (ParadaDelViaje? Parada, Rejection? Motivo) ConMarca(
+        ParadaDelViaje parada, bool porNoche, bool porDia, int? tramos, int? adultos, int? ninos)
+    {
+        ArgumentNullException.ThrowIfNull(parada);
+        var producto = parada.Producto;
+        if ((porNoche ? 1 : 0) + (porDia ? 1 : 0) + (tramos is null ? 0 : 1) > 1)
+        {
+            return (null, Rejection.Invalid("viajes.bad_fare_mark",
+                $"'{producto}' se cobra de una sola manera: por noche, por día o por trayecto."));
+        }
+        if (tramos is null)
+        {
+            if (adultos is not null || ninos is not null)
+            {
+                return (null, Rejection.Invalid("viajes.bad_fare_mark", $"Los pasajeros de '{producto}' sólo cuentan en un vuelo, con sus tramos."));
+            }
+            return (porNoche ? parada with { Unidad = PorNoche }
+                : porDia ? parada with { Unidad = PorDia }
+                : parada, null);
+        }
+        if (tramos is not (1 or 2))
+        {
+            return (null, Rejection.Invalid("viajes.bad_fare_mark", $"Un vuelo va de un tramo (ida) o de dos (ida y vuelta); '{producto}' trae {tramos}."));
+        }
+        var cuantosAdultos = adultos ?? 1;
+        var cuantosNinos = ninos ?? 0;
+        if (cuantosAdultos < 1 || cuantosNinos < 0 || cuantosAdultos + cuantosNinos > PasoRevisarItinerario.MaxPasajeros)
+        {
+            return (null, Rejection.Invalid("viajes.bad_passengers",
+                $"Un vuelo lleva de 1 a {PasoRevisarItinerario.MaxPasajeros} pasajeros que pagan, con al menos un adulto; '{producto}' trae {cuantosAdultos} y {cuantosNinos}."));
+        }
+        return (parada with
+        {
+            Unidad = PorTrayecto, Tramos = tramos, Adultos = cuantosAdultos, Ninos = cuantosNinos > 0 ? cuantosNinos : null,
+        }, null);
+    }
 }
 
 /// <summary>
@@ -144,38 +186,8 @@ public sealed class PasoRevisarItinerario : IPaso
         var tramos = item.Has("tramos") ? item.Get<int?>("tramos") : null;
         var adultos = item.Has("adultos") ? item.Get<int?>("adultos") : null;
         var ninos = item.Has("ninos") ? item.Get<int?>("ninos") : null;
-        var parada = new ParadaDelViaje(producto, etiqueta, ventana.Start, ventana.End);
-
-        if ((porNoche ? 1 : 0) + (porDia ? 1 : 0) + (tramos is null ? 0 : 1) > 1)
-        {
-            return (null, Rejection.Invalid("viajes.bad_fare_mark",
-                $"'{producto}' se cobra de una sola manera: por noche, por día o por trayecto."));
-        }
-        if (tramos is null)
-        {
-            if (adultos is not null || ninos is not null)
-            {
-                return (null, Rejection.Invalid("viajes.bad_fare_mark", $"Los pasajeros de '{producto}' sólo cuentan en un vuelo, con sus tramos."));
-            }
-            return (porNoche ? parada with { Unidad = ParadaDelViaje.PorNoche }
-                : porDia ? parada with { Unidad = ParadaDelViaje.PorDia }
-                : parada, null);
-        }
-        if (tramos is not (1 or 2))
-        {
-            return (null, Rejection.Invalid("viajes.bad_fare_mark", $"Un vuelo va de un tramo (ida) o de dos (ida y vuelta); '{producto}' trae {tramos}."));
-        }
-        var cuantosAdultos = adultos ?? 1;
-        var cuantosNinos = ninos ?? 0;
-        if (cuantosAdultos < 1 || cuantosNinos < 0 || cuantosAdultos + cuantosNinos > MaxPasajeros)
-        {
-            return (null, Rejection.Invalid("viajes.bad_passengers",
-                $"Un vuelo lleva de 1 a {MaxPasajeros} pasajeros que pagan, con al menos un adulto; '{producto}' trae {cuantosAdultos} y {cuantosNinos}."));
-        }
-        return (parada with
-        {
-            Unidad = ParadaDelViaje.PorTrayecto, Tramos = tramos, Adultos = cuantosAdultos, Ninos = cuantosNinos > 0 ? cuantosNinos : null,
-        }, null);
+        return ParadaDelViaje.ConMarca(
+            new ParadaDelViaje(producto, etiqueta, ventana.Start, ventana.End), porNoche, porDia, tramos, adultos, ninos);
     }
 
     private static Task<SalidaDePaso> Rechaza(Rejection motivo) => Task.FromResult(SalidaDePaso.Rechaza(motivo));

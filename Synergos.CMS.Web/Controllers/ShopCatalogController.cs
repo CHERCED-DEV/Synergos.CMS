@@ -4,6 +4,8 @@ using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Application.Services.Impl;
 using Synergos.CMS.Interfaces;
 using Synergos.CMS.Web.Services;
+using Synergos.CMS.Web.Services.Gobierno;
+using Synergos.CMS.Web.Services.Lecturas;
 
 namespace Synergos.CMS.Web.Controllers;
 
@@ -967,10 +969,16 @@ public sealed class ShopCatalogController : ControllerBase
             return BadRequest(new { error = "contextRef, to y body son requeridos." });
         }
 
+        var contexto = request.ContextRef.Trim();
+        if (await MotivoParaNoAbrirAsync(contexto, cancellationToken) is { } motivo)
+        {
+            return BadRequest(new { error = motivo });
+        }
+
         try
         {
             var thread = await _messaging.StartThreadAsync(
-                request.ContextRef.Trim(), from, request.To.Trim(), request.Body, cancellationToken);
+                contexto, from, request.To.Trim(), request.Body, cancellationToken);
             return Ok(ToThreadDto(thread));
         }
         catch (ArgumentException ex)
@@ -1006,6 +1014,10 @@ public sealed class ShopCatalogController : ControllerBase
         if (!IsParticipant(existing, from))
         {
             return StatusCode(StatusCodes.Status403Forbidden);
+        }
+        if (CorrespondenciaDelExpediente.EsDeGobierno(existing.ContextRef))
+        {
+            return BadRequest(new { error = CorrespondenciaDelExpediente.NoSeEscribeDesdeOtraApp });
         }
 
         try
@@ -1184,6 +1196,31 @@ public sealed class ShopCatalogController : ControllerBase
     /// </summary>
     private static bool IsParticipant(MessageThread thread, string email) =>
         thread.Participants.Any(p => string.Equals(p, email, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Por qué la tienda no abre un hilo con ese contexto, o <c>null</c> si lo abre. Sólo los de su dominio: un
+    /// producto, o un pedido de quien escribe (por la clave de su dueño, como el resto de la tienda) o del personal de
+    /// la tienda. Nunca el de un expediente de Gobierno ni el de otra app.
+    /// </summary>
+    private async Task<string?> MotivoParaNoAbrirAsync(string contexto, CancellationToken cancellationToken)
+    {
+        if (CorrespondenciaDelExpediente.EsDeGobierno(contexto))
+        {
+            return CorrespondenciaDelExpediente.NoSeEscribeDesdeOtraApp;
+        }
+
+        if (ContextoDeMensajesDeLaTienda.PedidoDe(contexto) is { } referencia)
+        {
+            var pedido = await _orders.GetOrderAsync(referencia, cancellationToken);
+            var esSuyo = pedido is not null
+                && ((pedido.OwnerMemberKey is Guid dueno && dueno == _gate.CurrentMemberKey) || _gate.HasAnyRole(Personal));
+            return esSuyo ? null : "Ese pedido no está entre los tuyos.";
+        }
+
+        return ContextoDeMensajesDeLaTienda.EsDeUnProducto(contexto)
+            ? null
+            : "Un mensaje de la tienda es sobre un producto o sobre un pedido tuyo.";
+    }
 
     private static ThreadDto ToThreadDto(MessageThread t) => new(
         ThreadId: t.ThreadId,

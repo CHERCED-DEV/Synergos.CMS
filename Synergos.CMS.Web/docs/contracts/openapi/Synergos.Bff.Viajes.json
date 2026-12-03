@@ -2716,6 +2716,39 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "porNoche": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "porDia": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "tramos": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "adultos": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "ninos": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },

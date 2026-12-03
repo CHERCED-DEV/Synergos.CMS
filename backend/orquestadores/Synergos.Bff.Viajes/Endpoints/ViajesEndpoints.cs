@@ -31,13 +31,20 @@ public static class ViajesEndpoints
 
             if (req.Items is null || req.Items.Count == 0) return Invalid("no_items", "Hace falta al menos un ítem.");
 
-            var items = req.Items
-                .Select(i => new TripItem(
-                    i.ProductRef ?? string.Empty,
-                    string.IsNullOrWhiteSpace(i.ProductLabel) ? (i.ProductRef ?? string.Empty) : i.ProductLabel!,
-                    i.Start ?? default,
-                    i.End ?? default))
-                .ToList();
+            // Cada ítem con su forma de cobro, con la regla de la puerta (ParadaDelViaje.ConMarca): una marca que no cuadra
+            // se rechaza antes de tocar ninguna capacidad, con el mismo código.
+            var items = new List<TripItem>(req.Items.Count);
+            foreach (var i in req.Items)
+            {
+                var producto = i.ProductRef ?? string.Empty;
+                var etiqueta = string.IsNullOrWhiteSpace(i.ProductLabel) ? producto : i.ProductLabel!;
+                var (parada, motivo) = ParadaDelViaje.ConMarca(
+                    new ParadaDelViaje(producto, etiqueta, i.Start ?? default, i.End ?? default),
+                    i.PorNoche is true, i.PorDia is true, i.Tramos, i.Adultos, i.Ninos);
+                if (motivo is not null) return motivo.ToProblem();
+                items.Add(new TripItem(producto, etiqueta, i.Start ?? default, i.End ?? default,
+                    parada!.Unidad, parada.Tramos, parada.Adultos, parada.Ninos));
+            }
 
             // El modo lo elige quien vende y el default es el de siempre: todo-o-nada. Un cliente
             // viejo que no lo mande sigue teniendo exactamente el comportamiento que tenía.

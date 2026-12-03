@@ -139,11 +139,11 @@ public sealed class ShopWishlistMessagingAuthTests
             .Returns(new MessageThread("t1", "ctx", new[] { Yo, "vendedor@x.co" }, new List<ThreadMessage>(), DateTime.UtcNow, DateTime.UtcNow));
 
         var body = new ShopCatalogController.StartThreadRequest(
-            ContextRef: "ctx", From: Atacante, To: "vendedor@x.co", Body: "hola");
+            ContextRef: "tienda:producto:sku-1", From: Atacante, To: "vendedor@x.co", Body: "hola");
         await h.Controller.StartThread(body, CancellationToken.None);
 
         // El From del body (suplantación) se descarta; el remitente es la sesión.
-        await h.Messaging.Received(1).StartThreadAsync("ctx", Yo, "vendedor@x.co", "hola", Arg.Any<CancellationToken>());
+        await h.Messaging.Received(1).StartThreadAsync("tienda:producto:sku-1", Yo, "vendedor@x.co", "hola", Arg.Any<CancellationToken>());
     }
 
     [Fact]
