@@ -31,6 +31,30 @@ public sealed class ContextoDeMensajesDeLaTienda : ContextoDeMensajesPorPrefijo
         _catalogos = catalogos ?? throw new ArgumentNullException(nameof(catalogos));
     }
 
+    /// <summary>
+    /// La referencia del pedido de un contexto de pedido (<c>tienda:pedido:{ref}</c>, o la referencia sola,
+    /// <c>ord_…</c>), o <c>null</c> si el contexto no es de un pedido.
+    /// </summary>
+    public static string? PedidoDe(string? contexto)
+    {
+        var limpio = contexto?.Trim() ?? string.Empty;
+        if (limpio.StartsWith(Prefijo + DeUnPedido, StringComparison.OrdinalIgnoreCase))
+        {
+            var referencia = limpio[(Prefijo.Length + DeUnPedido.Length)..].Trim();
+            return referencia.Length == 0 ? null : referencia;
+        }
+
+        return limpio.StartsWith(ReferenciaDeUnPedido, StringComparison.Ordinal) ? limpio : null;
+    }
+
+    /// <summary>Si el contexto es el de un producto (<c>tienda:producto:{id}</c>).</summary>
+    public static bool EsDeUnProducto(string? contexto)
+    {
+        var limpio = contexto?.Trim() ?? string.Empty;
+        return limpio.Length > Prefijo.Length + DeUnProducto.Length
+            && limpio.StartsWith(Prefijo + DeUnProducto, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <inheritdoc />
     public override bool EsDelVertical(string contexto)
         => base.EsDelVertical(contexto)
