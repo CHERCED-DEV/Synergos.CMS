@@ -112,6 +112,9 @@ public sealed class HttpHotelBookingService : IHotelBookingService
                         productLabel = producto,
                         start = Entrada(request.CheckIn),
                         end = Salida(request.CheckOut),
+                        // Una habitación se cobra por noche, con la tarifa que publica el manifiesto
+                        // (`viajes.tarifa-noche`): sin la marca, el orquestador pediría la del producto y no la hay (D-006-T).
+                        porNoche = true,
                     },
                 },
             }),

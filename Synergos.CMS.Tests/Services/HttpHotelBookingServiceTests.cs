@@ -168,6 +168,19 @@ public sealed class HttpHotelBookingServiceTests
         }
     }
 
+    [Fact] // D-006-T: la habitación se cobra POR NOCHE, con el sujeto que publica el manifiesto (viajes.tarifa-noche)
+    public async Task Apartar_marca_la_habitacion_por_noche()
+    {
+        var (svc, orq) = Nuevo();
+
+        await svc.HoldAsync(Peticion());
+
+        var cuerpo = orq.Llamadas.Single(l => l.Path.EndsWith("/v1/trips", StringComparison.Ordinal)).Body!;
+        using var json = System.Text.Json.JsonDocument.Parse(cuerpo);
+        var item = Assert.Single(json.RootElement.GetProperty("items").EnumerateArray());
+        Assert.True(item.GetProperty("porNoche").GetBoolean());
+    }
+
     /// <summary>
     /// El total que queda es el COTIZADO, no el que traía la petición.
     /// </summary>

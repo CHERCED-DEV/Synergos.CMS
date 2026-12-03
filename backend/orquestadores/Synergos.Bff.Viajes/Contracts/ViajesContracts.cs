@@ -15,8 +15,19 @@ public sealed record MoneyDto(decimal Amount, string Currency);
 /// <b>Sin precio, a propósito.</b> Si el total llegara del llamador, cualquiera reservaría la
 /// suite al precio de la estándar. Se cotiza contra <c>Api.Pricing</c>.
 /// </remarks>
+/// <param name="PorNoche">Se cobra con la tarifa POR NOCHE (<c>viajes.tarifa-noche</c>) por las noches de su periodo.</param>
+/// <param name="PorDia">Se cobra con la tarifa POR DÍA (<c>viajes.tarifa-dia</c>) por los días de su periodo.</param>
+/// <param name="Tramos">Un vuelo: 1 (ida) o 2 (ida y vuelta), con la tarifa del trayecto por tramo y pasajero.</param>
+/// <param name="Adultos">Los adultos de un vuelo (1 si no se dice).</param>
+/// <param name="Ninos">Los niños de un vuelo, con la tarifa del niño.</param>
+/// <remarks>
+/// Las mismas marcas que el ítem de la puerta (<c>viajes.reserva</c>), con la misma regla
+/// (<see cref="ParadaDelViaje.ConMarca"/>): el MISMO sujeto de precio por los dos caminos, el que publica el manifiesto.
+/// Sin marca, el ítem se cotiza con la tarifa del producto (<c>viajes.tarifa</c>), como siempre.
+/// </remarks>
 public sealed record TripItemRequest(
-    string? ProductRef = null, string? ProductLabel = null, DateTimeOffset? Start = null, DateTimeOffset? End = null);
+    string? ProductRef = null, string? ProductLabel = null, DateTimeOffset? Start = null, DateTimeOffset? End = null,
+    bool? PorNoche = null, bool? PorDia = null, int? Tramos = null, int? Adultos = null, int? Ninos = null);
 
 /// <summary>Reservar un viaje.</summary>
 /// <param name="PartialConfirm">
