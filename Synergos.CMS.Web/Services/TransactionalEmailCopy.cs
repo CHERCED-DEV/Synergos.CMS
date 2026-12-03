@@ -51,6 +51,20 @@ public static class TransactionalEmailCopy
                 CodeLabel: "Código de reserva",
                 ActionLabel: "Ver mi viaje"),
 
+            [NotificationTypes.HotelReservationConfirmed] = new(
+                Subject: "Tu reserva está confirmada",
+                Heading: "¡Te esperamos!",
+                Intro: "Recibimos tu pago y tu reserva quedó confirmada. En «Mi reserva» la ves cuando quieras y, si tu tarifa lo permite, la cancelas.",
+                CodeLabel: "Número de reserva",
+                ActionLabel: "Ver mi reserva"),
+
+            [NotificationTypes.HotelReservationCancelled] = new(
+                Subject: "Tu reserva quedó cancelada",
+                Heading: "Cancelamos tu reserva",
+                Intro: "Tu reserva quedó cancelada y la habitación vuelve a estar disponible. Abajo está lo que te devolvemos según tu tarifa.",
+                CodeLabel: "Número de reserva",
+                ActionLabel: "Ver mi reserva"),
+
             [NotificationTypes.EventTicketsConfirmed] = new(
                 Subject: "Tus entradas están listas",
                 Heading: "¡Nos vemos en el evento!",
