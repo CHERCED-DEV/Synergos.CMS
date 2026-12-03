@@ -426,6 +426,10 @@ public sealed partial class SeamComposer
             sp.GetRequiredService<ICaseTrackingProvider>(),
             sp.GetRequiredService<IPriceFormatter>()));
 
+        // D-VERT-3.1b — la correspondencia del expediente en la bandeja genérica (api/lecturas/gobierno/mensajes): los
+        // hilos gov:{radicado} con la entidad, sobre la mensajería común.
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.IContextoDeMensajes, Synergos.CMS.Web.Services.Lecturas.ContextoDeMensajesDeGobierno>();
+
         // D-VERT-3, tanda 1 — los trámites en las lecturas genéricas (api/lecturas/gobierno/…), sobre la fachada del portal.
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeGobierno.Lectura(
             sp.GetRequiredService<ITramiteCatalogProvider>(),
