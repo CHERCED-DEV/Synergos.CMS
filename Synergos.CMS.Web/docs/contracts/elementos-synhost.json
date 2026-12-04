@@ -177,6 +177,12 @@
           "tipo": "string",
           "opcional": false,
           "origen": "sesion"
+        },
+        {
+          "nombre": "headingLevel",
+          "tipo": "number",
+          "opcional": true,
+          "origen": "decision"
         }
       ],
       "ejemplo": {
@@ -200,7 +206,8 @@
         ],
         "camino": "no-disponible",
         "zona": "America/Bogota",
-        "acceso": "sin-sesion"
+        "acceso": "sin-sesion",
+        "headingLevel": 1
       }
     },
     {

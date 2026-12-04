@@ -751,10 +751,12 @@ services:
       #     y lo que declara el sitio gana a la regla de la puerta. No hace falta declarar nada;
       #   - los posteriores (la devolucion de matriculas, la cancelacion de la visita y los
       #     actos del funcionario) no eligen camino: siguen el de su original;
-      #   - Reservas SI cambiaria: su regla es «puerta si abre» (no tiene directa). Va apagada,
-      #     como pidio 011 hasta su pase en vivo: sin enlace alternativo pinta el mismo «no
-      #     disponible» que hoy. Y va aca, no en appsettings.json: en desarrollo y en las
-      #     pilotos la direccion la pone quien arranca la copia, contando con la puerta.
+      #   - Reservas SI cambiaria: su regla es «puerta si abre» (no tiene directa). Fue apagada
+      #     hasta su pase en vivo, como pidio 011; desde D-011-R4 (2026-12-04, «Encender la
+      #     reserva») va por la puerta, con la copia que lo dice en la misma tanda. Si la puerta
+      #     no abre el flujo, el bloque dice «no disponible» y ofrece el enlace alternativo del
+      #     editor. Y va aca, no en appsettings.json: en desarrollo y en las pilotos la direccion
+      #     la pone quien arranca la copia, contando con la puerta.
       Synergos__Educacion__BaseUrl: "http://bff-educacion:8080"
       Synergos__Educacion__ApiKey: \${SYNERGOS_API_KEY}
       Synergos__Gobierno__BaseUrl: "http://bff-gobierno:8080"
@@ -763,7 +765,7 @@ services:
       Synergos__Propiedades__ApiKey: \${SYNERGOS_API_KEY}
       Synergos__Reservas__BaseUrl: "http://bff-reservas:8080"
       Synergos__Reservas__ApiKey: \${SYNERGOS_API_KEY}
-      Synergos__Features__Reserva__Camino: apagada
+      Synergos__Features__Reserva__Camino: puerta
 
       # Y el ARTEFACTO, que NO viaja: el secreto con que se sella el contrato. Mismo
       # trato que el QR de la entrada y el id del diploma (#154) — vacio no es «no

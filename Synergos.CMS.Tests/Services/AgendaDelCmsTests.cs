@@ -55,10 +55,10 @@ public sealed class AgendaDelCmsTests
 
     private ElementoResuelto<AgendaProps> Resolver(
         IOptionsMonitor<PuertaSettings>? roles = null, bool laPuertaAbre = true, string camino = CaminoDeReserva.Puerta,
-        string? titulo = "Agenda del día")
+        string? titulo = "Agenda del día", bool esTituloDeLaPagina = false)
         => new AgendaResolutor(ElementoFalso.Fallback, Camino(camino), Puerta(laPuertaAbre), Options.Create(new ListadosSettings()),
                 SitioConMasaje(), _sesion, roles ?? Roles("admin"), NullLogger<AgendaResolutor>.Instance)
-            .Resolver(ElementoFalso.Con(("heading", titulo)));
+            .Resolver(ElementoFalso.Con(("heading", titulo), (TituloDeLaPaginaDelBloque.Alias, esTituloDeLaPagina)));
 
     /// <summary>El texto del respaldo como lo lee la persona: <c>HtmlEncode</c> escribe las tildes como entidades.</summary>
     private static string Texto(ElementoResuelto<AgendaProps> r) => WebUtility.HtmlDecode(r.RespaldoHtml) ?? string.Empty;
@@ -127,6 +127,26 @@ public sealed class AgendaDelCmsTests
         _sesion.HasAnyRole(Arg.Any<string?>()).Returns(true);
 
         Assert.Equal(AccesoALaAgenda.SinRol, Resolver(roles: Roles()).Props.Acceso);
+    }
+
+    [Fact]
+    public void Marcada_como_el_titulo_de_la_pagina_la_agenda_titula_en_h1_tambien_sin_sesion()
+    {
+        var r = Resolver(esTituloDeLaPagina: true);
+
+        Assert.Equal(1, r.Props.HeadingLevel);
+        Assert.Contains("<h1 class=\"syn-ssr-agenda__titulo\">Agenda del d", r.RespaldoHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<h2", r.RespaldoHtml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sin_marcar_la_agenda_titula_en_h2_y_no_viaja_el_nivel()
+    {
+        var r = Resolver();
+
+        Assert.Null(r.Props.HeadingLevel);
+        Assert.Contains("<h2 class=\"syn-ssr-agenda__titulo\">", r.RespaldoHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<h1", r.RespaldoHtml, StringComparison.Ordinal);
     }
 
     [Fact]

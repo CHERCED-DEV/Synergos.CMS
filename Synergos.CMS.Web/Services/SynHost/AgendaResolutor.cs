@@ -62,7 +62,8 @@ public sealed class AgendaResolutor : IResolutorSynHost<AgendaProps>
             Servicios: servicios.Count > 0 ? servicios : null,
             Camino: CaminoDeReserva.Decidir(_negocio.Actual().Camino, _puerta.Abre(RealtimeController.FlujoDeLaAgenda)),
             Zona: _listados.Value.ZonaHoraria,
-            Acceso: Acceso());
+            Acceso: Acceso(),
+            HeadingLevel: TituloDeLaPaginaDelBloque.Nivel(elemento));
         return new ElementoResuelto<AgendaProps>(props, RespaldoHtml: RespaldoDeLaAgenda.Html(props, Textos()));
     }
 
@@ -105,8 +106,10 @@ public static class RespaldoDeLaAgenda
 
         var sb = new StringBuilder();
         sb.Append("<div class=\"syn-ssr-fallback syn-ssr-agenda\" data-syn-ssr-fallback=\"true\" inert>");
-        sb.Append("<header class=\"syn-ssr-agenda__head\"><h2 class=\"syn-ssr-agenda__titulo\">")
-          .Append(Esc(Limpio(props.Heading) ?? textos.Titulo)).Append("</h2>");
+        // Marcado «Es el título de la página» (D-016-Y4), el título de la agenda es el h1 de la página; si no, su h2.
+        var etiqueta = props.HeadingLevel == 1 ? "h1" : "h2";
+        sb.Append("<header class=\"syn-ssr-agenda__head\"><").Append(etiqueta).Append(" class=\"syn-ssr-agenda__titulo\">")
+          .Append(Esc(Limpio(props.Heading) ?? textos.Titulo)).Append("</").Append(etiqueta).Append('>');
         if (Limpio(props.Subheading) is { } lead) sb.Append("<p class=\"syn-ssr-agenda__lead\">").Append(Esc(lead)).Append("</p>");
         sb.Append("</header>");
 

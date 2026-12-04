@@ -410,8 +410,8 @@ jobs:
               | grep -q ' 200' || { echo "✗ el CMS no alcanza $s"; exit 1; }
             echo "✓ $s: el CMS sabe dónde vive y lo alcanza"
           done
-          printf '%s\n' "$ENTORNO" | grep -q '^Synergos__Features__Reserva__Camino=apagada$' \
-            || { echo "✗ Reservas no va apagada"; exit 1; }
+          printf '%s\n' "$ENTORNO" | grep -q '^Synergos__Features__Reserva__Camino=puerta$' \
+            || { echo "✗ Reservas no va por la puerta"; exit 1; }
           for par in /propiedades/:visitPath /educacion/:enrollmentPath /gobierno/:camino; do
             ruta="${par%%:*}"; clave="${par##*:}"
             codigo="$(CURL_CA_BUNDLE=/tmp/ca-del-ensayo.crt curl -s -o /tmp/pagina.html -w '%{http_code}' "https://localhost$ruta" || echo 000)"

@@ -87,6 +87,8 @@ public sealed class ContratoSynHostTests
             {
                 ("heading", "Agenda del día"),
                 ("subheading", "Las reservas de hoy, al día"),
+                // «Es el título de la página» (D-016-Y4, D-011-R4): marcado, el título de la agenda pasa a h1.
+                ("esTituloDeLaPagina", true),
             },
             // La configuración de negocio no es del editor: sale de NegocioBase (ADR 0137).
             ["eventos"] = new (string, object?)[]

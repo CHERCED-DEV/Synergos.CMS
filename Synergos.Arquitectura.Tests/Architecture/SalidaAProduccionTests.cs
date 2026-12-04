@@ -543,7 +543,8 @@ public sealed class SalidaAProduccionTests
             Assert.Contains($"Synergos__{o}__ApiKey:", cms, StringComparison.Ordinal);
         }
 
-        Assert.Contains("Synergos__Features__Reserva__Camino: apagada", cms, StringComparison.Ordinal);
+        // D-011-R4 (2026-12-04): la reserva de Booking va por la puerta en producción.
+        Assert.Contains("Synergos__Features__Reserva__Camino: puerta", cms, StringComparison.Ordinal);
         Assert.DoesNotContain("Synergos__Puerta__Flujos__", cms, StringComparison.Ordinal);
 
         var ensayo = Leer(".github", "workflows", "ensayo-despliegue.yml");
