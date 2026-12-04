@@ -31,8 +31,8 @@ public sealed class LecturaDeResenasController : ControllerBase
             return this.SinLectura();
         }
 
-        var miembro = _sesion.IsAuthenticated ? _sesion.CurrentMemberKey : null;
-        var resenas = await lectura.DelElementoAsync(id, miembro, cancellationToken);
+        // El vertical recibe la sesión entera (D-VERT-3.1b): Educación reconoce a quien puede reseñar por su matrícula.
+        var resenas = await lectura.DelElementoAsync(id, _sesion, cancellationToken);
         return resenas is null ? NotFound(new { error = "No está en el catálogo." }) : Ok(resenas);
     }
 }
