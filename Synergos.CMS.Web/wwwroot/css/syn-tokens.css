@@ -257,6 +257,8 @@
   --syn-color-surface-primary:   var(--syn-color-neutral-0);
   --syn-color-surface-secondary: var(--syn-color-neutral-50);
   --syn-color-surface-tertiary:  var(--syn-color-neutral-100);
+  /* La tinta de la insignia neutral, PAREJA de su fondo (surface-tertiary): la banda temática re-mapea text-* pero no el fondo del chip, así que la tinta no puede ser text-*; y una tinta fija oscura no se lee donde la terciaria es oscura (dark, eventsNight). Cada tema oscuro la redefine junto a su terciaria. */
+  --syn-color-badge-neutral-text: var(--syn-color-neutral-700);
   --syn-color-surface-elevated:  var(--syn-color-neutral-50);
   --syn-color-surface-inverse:   var(--syn-color-neutral-900);
   --syn-color-surface-accent:        var(--syn-color-brand-100);
@@ -649,6 +651,7 @@
   --syn-color-surface-primary:   var(--syn-color-neutral-800);
   --syn-color-surface-secondary: #132033;
   --syn-color-surface-tertiary:  var(--syn-color-neutral-700);
+  --syn-color-badge-neutral-text: var(--syn-color-neutral-100);
   --syn-color-surface-elevated:  #101a2a;
   --syn-color-surface-inverse:   var(--syn-color-neutral-0);
   --syn-color-surface-accent:        rgb(var(--syn-channel-brand) / 0.16);
@@ -973,6 +976,7 @@
   --syn-color-surface-primary:   #11172B;   /* surface elevada sobre canvas */
   --syn-color-surface-secondary: #161D34;
   --syn-color-surface-tertiary:  #1F2842;
+  --syn-color-badge-neutral-text: #C7CDEC;   /* la tinta secundaria de la noche: 9,3:1 sobre su terciaria */
 
   /* a11y — hueso de skeleton. OSCURO: el hueso va MÁS CLARO que la superficie.
      Era el peor de todos los temas contra su panel (1.066 izq — casi 1.00).
@@ -1613,6 +1617,7 @@
        que buscan los 7 temas. */
     --syn-color-surface-secondary: #132033;
     --syn-color-surface-tertiary: var(--syn-color-neutral-700);
+    --syn-color-badge-neutral-text: var(--syn-color-neutral-100);
     --syn-color-surface-elevated: #101a2a;
     --syn-color-surface-inverse: var(--syn-color-neutral-0);
     --syn-color-surface-accent: rgb(var(--syn-channel-brand) / 0.16);

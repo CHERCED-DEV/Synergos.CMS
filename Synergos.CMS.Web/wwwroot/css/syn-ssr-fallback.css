@@ -1138,3 +1138,47 @@ synergos-reserva:not(:defined) {
   font-weight: var(--syn-font-weight-semibold);
   text-decoration: none;
 }
+
+/* ── <synergos-agenda> (011-booking-reserva, D-011-R3): la agenda del día del personal ──────────────────────────────
+   Sin el rol, sólo la nota (y el enlace para iniciar sesión); con él, la nota de carga y la reserva de alto de la consola,
+   para que montar no empuje lo de abajo. La app vacía el anfitrión al montar y pinta en el mismo sitio. */
+synergos-agenda:not(:defined) {
+  display: block;
+}
+
+.syn-ssr-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-4);
+  line-height: inherit;
+}
+
+.syn-ssr-agenda__titulo {
+  margin: 0;
+  font-size: var(--syn-font-size-2xl);
+  line-height: var(--syn-line-height-tight);
+}
+
+.syn-ssr-agenda__lead,
+.syn-ssr-agenda__nota {
+  margin: 0;
+  color: var(--syn-color-text-muted);
+}
+
+.syn-ssr-agenda__reserva {
+  min-block-size: 24rem;
+}
+
+.syn-ssr-agenda__cta {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-block-size: var(--syn-space-10);
+  padding: var(--syn-space-2) var(--syn-space-6);
+  border: 1px solid var(--syn-color-action-primary);
+  border-radius: var(--syn-radius-full);
+  background: var(--syn-color-action-primary);
+  color: var(--syn-color-action-primary-text);
+  font-weight: var(--syn-font-weight-semibold);
+  text-decoration: none;
+}

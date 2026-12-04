@@ -61,5 +61,19 @@ public interface ISavedSearchService
     /// cumplen tu búsqueda". Lanza <see cref="ArgumentException"/> si la búsqueda no
     /// existe.
     /// </summary>
+    /// <remarks>
+    /// Lee la búsqueda por su id solo, sin saber de quién es: no es para una ruta que atiende a un miembro, que usa
+    /// <see cref="GetMatchesForOwnerAsync"/>.
+    /// </remarks>
     Task<SavedSearchMatches> GetMatchesAsync(string searchId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Los matches de la búsqueda <paramref name="searchId"/> de <paramref name="owner"/>: la búsqueda se busca ENTRE
+    /// las suyas, nunca por el id solo. <c>null</c> si no es suya o no existe, el mismo para las dos, para no
+    /// confirmar que existe.
+    /// </summary>
+    Task<SavedSearchMatches?> GetMatchesForOwnerAsync(
+        string owner,
+        string searchId,
+        CancellationToken cancellationToken = default);
 }

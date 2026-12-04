@@ -65,6 +65,8 @@ public static class OrquestadorDeclarado
         // El aviso programado y su deshacer (NN-26 de 003, P13 = A): retirarlo antes de que salga.
         builder.Services.AddSingleton<IAvisosProgramados>(sp => sp.GetRequiredService<PuertosHttp>());
         builder.Services.AddSingleton<IDeshaceUnTipo>(sp => new DeshacerAviso(sp.GetRequiredService<IAvisosProgramados>()));
+        // La agenda del día del personal (D-011-R3): las reservas de un recurso, por páginas.
+        builder.Services.AddSingleton<IReservasDeLaAgenda>(sp => sp.GetRequiredService<PuertosHttp>());
         // Deshacer consent.otorgar (NN-23 de 003): retirar el permiso que dio. Va junto a los estándar del deshacer común.
         builder.Services.AddSingleton<IDeshacerPermisos>(sp => sp.GetRequiredService<PuertosHttp>());
         builder.Services.AddSingleton<IDeshaceUnTipo>(sp => new DeshacerPermiso(sp.GetRequiredService<IDeshacerPermisos>()));
@@ -79,7 +81,8 @@ public static class OrquestadorDeclarado
         builder.Services.AddSingleton(sp => OfertaDeclarada.De(
             sp.GetRequiredService<IConfiguration>(), vocabulario, sp.GetRequiredService<IOfertaPort>(), sp.GetRequiredService<TimeProvider>()));
 
-        builder.Services.AddSingleton(TiposDeValor.Con(new TipoContacto(), new TipoDireccion(), new TipoFranjas(), new TipoEventosDeEnvio(), new TipoDocumento()));
+        builder.Services.AddSingleton(TiposDeValor.Con(
+            new TipoContacto(), new TipoDireccion(), new TipoFranjas(), new TipoEventosDeEnvio(), new TipoDocumento(), new TipoReservasDeLaAgenda()));
         // flow.leer-original (P6) lee la saga original en el MISMO almacén: una operación posterior vive en el orquestador
         // de su original.
         // La zona del sitio, en la que un aviso escribe una hora (NM-2 de 010, NN-6 de 003): la del orquestador, o la de Bogotá.
@@ -119,6 +122,7 @@ public static class PasosComunes
             new PasoAgendaHallar(puertos), new PasoAgendaApartar(puertos), new PasoAgendaApartarPorItem(puertos),
             new PasoAgendaConfirmar(puertos), new PasoAgendaConfirmarPorItem(puertos), new PasoAgendaLiberar(puertos),
             new PasoAgendaApartarPorIndice(puertos), new PasoAgendaConfirmarPorIndice(puertos), new PasoAgendaFranjas(puertos),
+            new PasoAgendaReservas(puertos),
             new PasoAvisar(puertos, zona), new PasoProgramarAviso(puertos, zona), new PasoRetirarAviso(puertos),
             new PasoUnaLinea(), new PasoUnaLineaDeOferta(),
             new PasoConsentimientoVerificar(puertos), new PasoConsentimientoOtorgar(puertos), new PasoConsentimientoRevocar(puertos),

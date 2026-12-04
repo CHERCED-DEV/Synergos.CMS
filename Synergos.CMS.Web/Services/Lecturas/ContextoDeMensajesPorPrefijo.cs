@@ -35,6 +35,9 @@ public abstract class ContextoDeMensajesPorPrefijo : IContextoDeMensajes
                 || contexto.StartsWith(_prefijo + ":", StringComparison.OrdinalIgnoreCase));
 
     /// <inheritdoc />
+    public virtual bool EsDelVertical(string contexto, string contraparte) => EsDelVertical(contexto);
+
+    /// <inheritdoc />
     public abstract Task<string> AsuntoAsync(string contexto, CancellationToken cancellationToken = default);
 
     /// <inheritdoc />

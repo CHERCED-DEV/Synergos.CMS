@@ -21,6 +21,8 @@ public sealed partial class SeamComposer
 
         // Los servicios del sitio, para el bloque fuera de una ficha («Reservar», D-011-R1).
         builder.Services.AddSingleton<IFichasReservablesDelSitio, FichasReservablesDelSitio>();
+        // La agenda del día del personal (D-011-R3): el nombre visible de quien reservó, y nada más del miembro.
+        builder.Services.AddSingleton<INombresDeMiembros, NombresDeMiembros>();
 
         // La OFERTA: hay destino sólo si el despliegue dice dónde vive el orquestador (Synergos:Reservas:BaseUrl,
         // la misma clave con la que la puerta lo encuentra). Sin él, publicar una ficha no sale a la red.

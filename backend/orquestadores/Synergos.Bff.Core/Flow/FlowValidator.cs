@@ -718,7 +718,9 @@ public static partial class FlowValidator
 
     private static void RevisarFases(FlujoDef flujo, ContratoDelFlujo contrato, List<string> errores)
     {
-        if (flujo.Fases.Count == 0) errores.Add("no declara ninguna fase.");
+        // NB-13 (D-011-R3): un flujo del personal puede ser sólo lecturas —una consulta, como la agenda del día—; sin fases
+        // no abre sagas. Cualquier otro sigue necesitando una.
+        if (flujo.Fases.Count == 0 && !(flujo.EsDePersonal && flujo.LecturasDeclaradas.Count > 0)) errores.Add("no declara ninguna fase.");
 
         var vistas = new HashSet<string>(StringComparer.Ordinal);
         foreach (var fase in flujo.Fases)

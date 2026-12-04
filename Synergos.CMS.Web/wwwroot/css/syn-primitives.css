@@ -178,8 +178,9 @@
 .syn-badge--neutral,
 .syn-info-badge--neutral {
   background: var(--syn-color-surface-tertiary);
-  /* Ancla a un ink oscuro (su fondo es un chip claro OPACO que no se re-mapea en bandas) */
-  color: var(--syn-color-neutral-700);
+  /* Su tinta es la PAREJA de su fondo, por tema (syn-tokens): no text-* (la banda la re-mapea y el fondo no) ni una
+     tinta fija (en dark y eventsNight la terciaria es oscura y la tinta oscura no se leía, 1,0 y 1,4:1). */
+  color: var(--syn-color-badge-neutral-text);
   border-color: var(--syn-color-border-subtle);
 }
 
