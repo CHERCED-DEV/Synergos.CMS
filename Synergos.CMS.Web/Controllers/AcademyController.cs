@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Synergos.CMS.Application.Configuration;
 using Synergos.CMS.Interfaces;
+using Synergos.CMS.Interfaces.Lecturas;
 using Synergos.CMS.Web.Services.Academy;
 using Synergos.CMS.Web.Services;
 
@@ -61,6 +62,12 @@ public sealed class AcademyController : ControllerBase
     /// </summary>
     private readonly RegistroDeMatriculasDeLaPuerta? _registro;
 
+    /// <summary>
+    /// Las opiniones de los cursos (decisión A de 001): quién opina, una por estudiante y curso, y la calificación de cada
+    /// curso, que es el promedio de las verificadas. Sin ellas, ningún curso tiene calificación.
+    /// </summary>
+    private readonly ResenasDeCursos? _resenas;
+
     public AcademyController(
         ICourseCatalogProvider catalog,
         IEnrollmentService enrollments,
@@ -69,9 +76,11 @@ public sealed class AcademyController : ControllerBase
         IMemberAccessGate gate,
         IEnrollmentMetrics metrics,
         IOptions<ListadosSettings>? listados = null,
-        RegistroDeMatriculasDeLaPuerta? registro = null)
+        RegistroDeMatriculasDeLaPuerta? registro = null,
+        ResenasDeCursos? resenas = null)
     {
         _registro = registro;
+        _resenas = resenas;
         _zona = listados?.Value.Zona() ?? TimeZoneInfo.Utc;
         _catalog = catalog;
         _enrollments = enrollments;
@@ -151,11 +160,12 @@ public sealed class AcademyController : ControllerBase
             new CourseQuery(Text: q, Category: category, Level: NivelDelCatalogo(level)),
             cancellationToken);
 
+        var calificaciones = await CalificacionesAsync(cancellationToken);
         var matched = ApplyPriceBracket(result.Courses, price);
-        matched = ApplySort(matched, sort);
+        matched = ApplySort(matched, sort, calificaciones);
 
         // D-016-Y2: la tarjeta pide la foto a su ancho; la ficha del curso conserva la grande.
-        var courses = matched.Select(ToCourseDto).Select(ConFotoDeTarjeta).ToList();
+        var courses = matched.Select(c => ToCourseDto(c, calificaciones)).Select(ConFotoDeTarjeta).ToList();
         // El total es el de lo que se devuelve, no el de antes de filtrar: la UI lo pinta como
         // «N cursos» junto a la lista, y decir 40 sobre doce tarjetas es peor que no decirlo.
         return Ok(new CoursesResponse(Courses: courses, Total: courses.Count));
@@ -200,12 +210,16 @@ public sealed class AcademyController : ControllerBase
     /// <para>Los empates los rompe el título, como los otros tres órdenes: la fecha es de día
     /// entero (ver <see cref="CourseSummary.PublishedAt"/>), así que empatar es normal.</para>
     /// </remarks>
-    private static IReadOnlyList<CourseSummary> ApplySort(IReadOnlyList<CourseSummary> courses, string? sort)
+    private static IReadOnlyList<CourseSummary> ApplySort(
+        IReadOnlyList<CourseSummary> courses,
+        string? sort,
+        IReadOnlyDictionary<string, Calificacion> calificaciones)
         => (sort ?? string.Empty).Trim().ToLowerInvariant() switch
         {
             "price-asc" => courses.OrderBy(c => c.Price).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
             "price-desc" => courses.OrderByDescending(c => c.Price).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
-            "rating" => courses.OrderByDescending(c => c.Rating).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
+            // Por la calificación de las opiniones (decisión A); los cursos sin opiniones van al final.
+            "rating" => courses.OrderByDescending(c => PromedioDe(calificaciones, c.Id)).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
             "newest" => courses.OrderByDescending(c => c.PublishedAt).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
             _ => courses,
         };
@@ -226,7 +240,9 @@ public sealed class AcademyController : ControllerBase
             return NotFound(new { error = $"Curso '{id}' no encontrado." });
         }
 
-        var course = ToCourseDto(detail.Course) with
+        IReadOnlyList<ResenaDeCurso> opiniones = _resenas is null ? [] : await _resenas.DelCursoAsync(detail.Course.Id, cancellationToken);
+        var calificacion = ResenasDeCursos.CalificacionDe(opiniones);
+        var course = ToCourseDto(detail.Course, calificacion) with
         {
             Description = detail.Description,
             Outcomes = detail.Outcomes,
@@ -287,7 +303,119 @@ public sealed class AcademyController : ControllerBase
             // sin arreglar. El normalizador la lee en la raíz y, si falta, cae a `subtitle`:
             // así que la ficha de TODO curso llevaba el resumen corto donde va la descripción
             // autorada, sin que nada fallara. Es el gemelo exacto de `outcomes` (#102).
-            Description: detail.Description));
+            Description: detail.Description,
+            // Las opiniones, su resumen y si quien lee puede opinar, con la regla de ResenasDeCursos (decisión A). Sin
+            // opiniones verificadas no hay resumen: ni 0 ni una nota sembrada.
+            Reviews: opiniones.Select(ToReviewDto).ToList(),
+            ReviewSummary: ResumenDeOpiniones(opiniones, calificacion),
+            CanReview: _resenas is not null && await _resenas.PuedeResenarAsync(_gate, detail.Course.Id, cancellationToken)));
+    }
+
+    // ── 2b. Opiniones del curso (decisión A de 001) ────────────────────
+    // POST /api/academy/courses/{id}/reviews { rating, title, body, criteria } → 201 la primera, 200 al editarla
+    /// <summary>
+    /// Publica la opinión de quien tiene la sesión sobre el curso, con la regla de <see cref="ResenasDeCursos"/>: sólo con
+    /// una matrícula activa en el curso (si no, 403 con el motivo), y una por estudiante y curso (la segunda edita la
+    /// primera). Quién opina sale de la sesión, nunca del cuerpo.
+    /// </summary>
+    [HttpPost("courses/{id}/reviews")]
+    public async Task<IActionResult> SubmitCourseReview(
+        string id,
+        [FromBody] CourseReviewRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (MatriculasDelEstudiante.Estudiante(_gate) is null || _gate.CurrentMemberKey is null)
+        {
+            return Unauthorized(new { error = "Inicia sesión para opinar." });
+        }
+
+        if (_resenas is null)
+        {
+            return NotFound(new { error = "Las opiniones de los cursos no están activas en este sitio." });
+        }
+
+        if (string.IsNullOrWhiteSpace(id) || await _catalog.GetCourseAsync(id.Trim(), cancellationToken) is not { } detail)
+        {
+            return NotFound(new { error = $"Curso '{id}' no encontrado." });
+        }
+
+        var borrador = request is null
+            ? null
+            : new BorradorDeResena(request.Rating, request.Title, request.Body, request.Criteria);
+        var escritura = await _resenas.EscribirAsync(_gate, detail.Course.Id, borrador, cancellationToken);
+        if (escritura.Resultado is ResultadoDeLaResena.SinSesion)
+        {
+            return Unauthorized(new { error = escritura.Motivo });
+        }
+
+        if (escritura.Resultado is ResultadoDeLaResena.Rechazada)
+        {
+            return BadRequest(new { error = escritura.Motivo });
+        }
+
+        if (escritura.Resultado is ResultadoDeLaResena.SinMatricula)
+        {
+            // StatusCode(403), NO Forbid(): con auth de members Forbid redirige al login.
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = escritura.Motivo });
+        }
+
+        var opiniones = await _resenas.DelCursoAsync(detail.Course.Id, cancellationToken);
+        var cuerpo = new { reviewSummary = ResumenDeOpiniones(opiniones, ResenasDeCursos.CalificacionDe(opiniones)) };
+        return escritura.Resultado is ResultadoDeLaResena.Creada
+            ? StatusCode(StatusCodes.Status201Created, cuerpo)
+            : Ok(cuerpo);
+    }
+
+    private static readonly CultureInfo EsCo = CultureInfo.GetCultureInfo("es-CO");
+
+    /// <summary>La calificación de cada curso con opiniones verificadas; sin opiniones en el sitio, ninguna.</summary>
+    private async Task<IReadOnlyDictionary<string, Calificacion>> CalificacionesAsync(CancellationToken cancellationToken)
+        => _resenas is null
+            ? new Dictionary<string, Calificacion>()
+            : await _resenas.CalificacionesAsync(cancellationToken);
+
+    private static double? PromedioDe(IReadOnlyDictionary<string, Calificacion> calificaciones, string cursoId)
+        => calificaciones.TryGetValue(cursoId, out var calificacion) ? calificacion.Promedio : null;
+
+    private static CourseReviewDto ToReviewDto(ResenaDeCurso r) => new(
+        Id: r.Id,
+        Author: r.Autor,
+        Rating: r.Calificacion,
+        Title: r.Titulo,
+        Body: r.Texto,
+        // Ya formateada, que es como la UI la pinta.
+        Date: r.Fecha.ToString("d 'de' MMMM 'de' yyyy", EsCo),
+        Verified: r.Verificada);
+
+    /// <summary>
+    /// El resumen de las opiniones verificadas, o nulo sin ninguna. Los criterios son los que alguien calificó: uno que nadie
+    /// calificó no sale, en vez de salir con 0.
+    /// </summary>
+    private static CourseReviewSummaryDto? ResumenDeOpiniones(IReadOnlyList<ResenaDeCurso> opiniones, Calificacion? calificacion)
+    {
+        if (calificacion is null)
+        {
+            return null;
+        }
+
+        var verificadas = opiniones.Where(r => r.Verificada).ToList();
+        return new CourseReviewSummaryDto(
+            Average: calificacion.Promedio,
+            Count: calificacion.Cantidad,
+            Distribution: Enumerable.Range(1, 5).Reverse()
+                .Select(estrellas => new CourseReviewBarDto(estrellas, verificadas.Count(r => r.Calificacion == estrellas)))
+                .ToList(),
+            Criteria: ResenasDeCursos.Criterios
+                .Select(c => (Criterio: c, Notas: verificadas
+                    .Where(r => r.Criterios.ContainsKey(c.Id))
+                    .Select(r => r.Criterios[c.Id])
+                    .ToList()))
+                .Where(x => x.Notas.Count > 0)
+                .Select(x => new CourseReviewCriterionDto(
+                    x.Criterio.Id,
+                    x.Criterio.Etiqueta,
+                    Math.Round(x.Notas.Average(), 1, MidpointRounding.AwayFromZero)))
+                .ToList());
     }
 
     // ── 3. Enroll ──────────────────────────────────────────────────────
@@ -375,6 +503,7 @@ public sealed class AcademyController : ControllerBase
         await MatriculasDelEstudiante.ReconciliarAsync(_registro, _gate, student, cancellationToken);
 
         var enrollments = await _enrollments.GetEnrollmentsAsync(student, cancellationToken);
+        var calificaciones = await CalificacionesAsync(cancellationToken);
 
         var rows = new List<EnrolledCourseDto>(enrollments.Count);
         foreach (var e in enrollments)
@@ -390,7 +519,7 @@ public sealed class AcademyController : ControllerBase
 
             rows.Add(new EnrolledCourseDto(
                 EnrollmentId: e.EnrollmentId,
-                Course: ConFotoDeTarjeta(ToCourseDto(detail.Course)),
+                Course: ConFotoDeTarjeta(ToCourseDto(detail.Course, calificaciones)),
                 Percent: e.Percent,
                 LessonCount: detail.Course.LessonCount,
                 CompletedCount: e.CompletedCount,
@@ -629,9 +758,10 @@ public sealed class AcademyController : ControllerBase
             result = await ConTodosLosCursosAsync(result, cancellationToken);
         }
 
+        var calificaciones = await CalificacionesAsync(cancellationToken);
         var courses = result.Courses.Select(ic => new InstructorCourseDto(
             // studentCount real desde las métricas del panel (la card lo lee en course.studentCount).
-            Course: ToCourseDto(ic.Course) with { StudentCount = ic.Metrics.Students },
+            Course: ToCourseDto(ic.Course, calificaciones) with { StudentCount = ic.Metrics.Students },
             // Y los mismos datos APLANADOS, que es donde la UI los lee. Sin el id en la raíz su
             // normalizador descartaba la fila entera.
             Id: ic.Course.Id,
@@ -649,7 +779,8 @@ public sealed class AcademyController : ControllerBase
             Students: ic.Metrics.Students,
             Revenue: ic.Metrics.Revenue,
             RevenueFormatted: _priceFormatter.Format(ic.Metrics.Revenue, ic.Metrics.Currency),
-            Rating: ic.Metrics.Rating)).ToList();
+            // La de las opiniones verificadas (decisión A), como en el catálogo; sin opiniones, ausente.
+            Rating: PromedioDe(calificaciones, ic.Course.Id))).ToList();
 
         // Y QUIÉNES son esos alumnos, no sólo cuántos (#107). La consola listaba su portafolio y
         // no sabía nombrar a una sola persona: el conteo es un número hasta que se puede
@@ -784,7 +915,14 @@ public sealed class AcademyController : ControllerBase
         return c with { CoverImageUrl = foto, Cover = foto };
     }
 
-    private CourseDto ToCourseDto(CourseSummary c) => new(
+    private CourseDto ToCourseDto(CourseSummary c, IReadOnlyDictionary<string, Calificacion> calificaciones)
+        => ToCourseDto(c, calificaciones.TryGetValue(c.Id, out var calificacion) ? calificacion : null);
+
+    /// <summary>
+    /// El curso como lo lee la UI. <c>rating</c> es el promedio de las opiniones verificadas del curso
+    /// (<see cref="ResenasDeCursos"/>, decisión A); sin ninguna va ausente, ni 0 ni la nota que traiga el catálogo.
+    /// </summary>
+    private CourseDto ToCourseDto(CourseSummary c, Calificacion? calificacion) => new(
         Id: c.Id,
         Title: c.Title,
         Summary: c.Summary,
@@ -800,7 +938,7 @@ public sealed class AcademyController : ControllerBase
         PriceFormatted: c.IsFree ? "Gratis" : _priceFormatter.Format(c.Price, c.Currency),
         Currency: c.Currency,
         IsFree: c.IsFree,
-        Rating: c.Rating,
+        Rating: calificacion?.Promedio,
         LessonCount: c.LessonCount,
         DurationMinutes: c.DurationMinutes,
         // studentCount no viene en el catálogo (CourseSummary); el panel de instructor lo
@@ -975,7 +1113,7 @@ public sealed class AcademyController : ControllerBase
         string PriceFormatted,
         string Currency,
         bool IsFree,
-        double Rating,
+        double? Rating,
         int LessonCount,
         int DurationMinutes,
         int? StudentCount,
@@ -1085,7 +1223,43 @@ public sealed class AcademyController : ControllerBase
         InstructorDto Instructor,
         IReadOnlyList<PlanDto> Plans,
         IReadOnlyList<string> Outcomes,
-        string Description);
+        string Description,
+        IReadOnlyList<CourseReviewDto>? Reviews = null,
+        CourseReviewSummaryDto? ReviewSummary = null,
+        bool CanReview = false);
+
+    /// <summary>Una opinión del curso como la lee la UI. El autor es el nombre visible, nunca el correo.</summary>
+    public sealed record CourseReviewDto(
+        string Id,
+        string Author,
+        int Rating,
+        string Title,
+        string Body,
+        string Date,
+        bool Verified);
+
+    /// <summary>
+    /// El resumen de las opiniones verificadas: promedio, cuántas, cuántas por estrella y el promedio de cada criterio
+    /// que alguien calificó. Sin opiniones verificadas no se emite.
+    /// </summary>
+    public sealed record CourseReviewSummaryDto(
+        double Average,
+        int Count,
+        IReadOnlyList<CourseReviewBarDto> Distribution,
+        IReadOnlyList<CourseReviewCriterionDto> Criteria);
+
+    /// <summary>Cuántas opiniones dieron <see cref="Stars"/> estrellas.</summary>
+    public sealed record CourseReviewBarDto(int Stars, int Count);
+
+    /// <summary>El promedio de un criterio entre las opiniones que lo calificaron.</summary>
+    public sealed record CourseReviewCriterionDto(string Id, string Label, double Score);
+
+    /// <summary>Lo que manda la UI al opinar (<c>CourseReviewSubmission</c>): la nota, el título, el texto y los criterios.</summary>
+    public sealed record CourseReviewRequest(
+        int Rating,
+        string? Title,
+        string? Body,
+        Dictionary<string, int>? Criteria);
 
     public sealed record EnrolledResponse(bool Enrolled, string? EnrollmentId);
 
@@ -1203,7 +1377,7 @@ public sealed class AcademyController : ControllerBase
         int Students,
         decimal Revenue,
         string RevenueFormatted,
-        double Rating);
+        double? Rating);
 
     /// <summary>
     /// Un alumno matriculado, tal como lo lista la consola del instructor.

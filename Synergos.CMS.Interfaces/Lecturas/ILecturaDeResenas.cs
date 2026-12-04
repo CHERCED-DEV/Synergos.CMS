@@ -11,6 +11,14 @@ public interface ILecturaDeResenas : ILecturaDeUnVertical
     /// sin sesión no puede reseñar.
     /// </summary>
     Task<ResenasDelElemento?> DelElementoAsync(string id, Guid? miembro, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Las reseñas del elemento para quien tiene la <paramref name="sesion"/> (D-VERT-3.1b). Por defecto, por su clave; un
+    /// vertical que reconoce a quien puede reseñar por otra cosa —Educación, por la matrícula de su correo— lo sobrescribe,
+    /// con la misma regla que su app.
+    /// </summary>
+    Task<ResenasDelElemento?> DelElementoAsync(string id, IMemberAccessGate sesion, CancellationToken cancellationToken = default)
+        => DelElementoAsync(id, sesion is { IsAuthenticated: true } ? sesion.CurrentMemberKey : null, cancellationToken);
 }
 
 /// <summary>Una reseña. <see cref="Verificada"/>: la escribió alguien que compró el elemento.</summary>
