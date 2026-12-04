@@ -375,6 +375,21 @@
   margin-inline: auto;
 }
 
+/* Scrim local detrás del texto (D-016-H1): el velo de arriba es uno solo y, con una foto clara (un cielo), el texto
+   blanco caía a 2:1. Este se oscurece sólo donde va el texto y se desvanece hasta 0 en su borde (closest-side), así
+   que la foto oscura casi no cambia. Va detrás del texto y encima de la foto: .syn-hero__content arma su contexto. */
+.syn-hero__media ~ .syn-hero__content::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--syn-space-16)) calc(-2 * var(--syn-space-16));
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side,
+    rgb(var(--syn-channel-ink) / 0.62) 0%,
+    rgb(var(--syn-channel-ink) / 0.54) 60%,
+    rgb(var(--syn-channel-ink) / 0) 100%);
+}
+
 .syn-hero__eyebrow {
   display: inline-block;
   font-size: var(--syn-font-size-xs);
