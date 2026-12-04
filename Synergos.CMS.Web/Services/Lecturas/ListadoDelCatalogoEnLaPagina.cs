@@ -6,7 +6,18 @@ namespace Synergos.CMS.Web.Services.Lecturas;
 /// Una tarjeta del listado: el nombre, el dato que va debajo, la imagen si la hay y las iniciales si no, y la página del
 /// elemento si la tiene (006, vuelta 3: una estadía).
 /// </summary>
-public sealed record TarjetaDelListado(string Id, string Titulo, string? Subtitulo, string? Imagen, string Iniciales, string? Url = null);
+/// <param name="Precio">
+/// El precio como lo trae la lectura (006, vuelta 4): su rótulo si lo dice («Desde $ 198.000 por noche»), y si no, el
+/// precio como se lee. Sin precio en la lectura, nada: la tarjeta sale como antes.
+/// </param>
+public sealed record TarjetaDelListado(
+    string Id,
+    string Titulo,
+    string? Subtitulo,
+    string? Imagen,
+    string Iniciales,
+    string? Url = null,
+    string? Precio = null);
 
 /// <summary>Lo que pinta el parcial del listado: las tarjetas y lo que pone quien lo coloca (006, vuelta 3).</summary>
 public sealed record ListadoEnLaPagina(
@@ -54,8 +65,16 @@ public static class ListadoDelCatalogoEnLaPagina
                     : null,
                 string.IsNullOrWhiteSpace(e.Imagen) ? null : e.Imagen,
                 Iniciales(e.Titulo),
-                string.IsNullOrWhiteSpace(e.Url) ? null : e.Url))
+                string.IsNullOrWhiteSpace(e.Url) ? null : e.Url,
+                PrecioDe(e.Precio)))
             .ToList();
+    }
+
+    /// <summary>Lo que dice la tarjeta del precio: el rótulo de la lectura si lo trae, y si no, el precio como se lee.</summary>
+    public static string? PrecioDe(Precio? precio)
+    {
+        var texto = string.IsNullOrWhiteSpace(precio?.Rotulo) ? precio?.Texto : precio.Rotulo;
+        return string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
     }
 
     /// <summary>

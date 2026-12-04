@@ -1,9 +1,15 @@
 using System.Text.Json;
+using Synergos.CMS.Application.Services.Impl;
 using Synergos.CMS.Interfaces;
+using Synergos.CMS.Interfaces.Lecturas;
 
 namespace Synergos.CMS.Web.Services.Lecturas;
 
 /// <summary>Lo que pinta la ficha: la estadía tal como la autoró el hotelero, con las fotos ya al ancho en que se ven.</summary>
+/// <param name="Desde">
+/// El «desde» de la estadía con su rótulo («Desde $ 198.000 por noche»), el MISMO de su tarjeta (006, vuelta 4), o null:
+/// sin «desde» la ficha sale como antes.
+/// </param>
 public sealed record FichaDeLaEstadia(
     string Nombre,
     string Lugar,
@@ -11,7 +17,8 @@ public sealed record FichaDeLaEstadia(
     string? Descripcion,
     IReadOnlyList<string> Fotos,
     IReadOnlyList<string> Servicios,
-    IReadOnlyList<StaySpec> Datos);
+    IReadOnlyList<StaySpec> Datos,
+    string? Desde = null);
 
 /// <summary>
 /// Lo que pinta el parcial de la ficha (<c>Elements/Comp/_FichaDeLaEstadia</c>): la ficha y lo que pone quien la coloca.
@@ -49,6 +56,34 @@ public static class FichaDeLaEstadiaEnLaPagina
         ILogger? log = null,
         CancellationToken cancellationToken = default)
         => await EstadiaAsync(estadias, slug, log, cancellationToken) is { } estadia ? Ficha(estadia) : null;
+
+    /// <summary>
+    /// El «desde» de la estadía <paramref name="id"/> con su rótulo, leído de la lectura de Viajes: el mismo que pinta su
+    /// tarjeta (006, vuelta 4, D-006-P4). Sin lectura, sin «desde» o con la lectura caída, null: la ficha sale sin precio.
+    /// </summary>
+    public static async Task<string?> DesdeAsync(
+        IEnumerable<ILecturaDelCatalogo>? lecturas,
+        string? id,
+        ILogger? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (lecturas?.DelVertical(CatalogoDeEstadias.Vertical) is not { } lectura || string.IsNullOrWhiteSpace(id))
+        {
+            return null;
+        }
+
+        try
+        {
+            var elementos = await lectura.ElementosAsync([id.Trim()], cancellationToken);
+            var elemento = elementos.Count > 0 ? elementos[0] : null;
+            return string.IsNullOrWhiteSpace(elemento?.Precio?.Rotulo) ? null : elemento.Precio.Rotulo.Trim();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log?.LogWarning(ex, "El «desde» de la estadía {Estadia} no se pudo leer; la ficha sale sin precio.", id);
+            return null;
+        }
+    }
 
     /// <summary>
     /// La estadía con <paramref name="slug"/>, con el criterio del slug EXACTO (un código de habitación no es una

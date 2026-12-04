@@ -75,8 +75,9 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
         var reviewLabels = ResolveReviewLabels(cultura);
 
         var stays = new List<StayDetail>(nodes.Count);
-        foreach (var node in nodes)
+        for (var lugar = 0; lugar < nodes.Count; lugar++)
         {
+            var node = nodes[lugar];
             var result = StayContentRules.BuildStay(Read(node), specLabels, reviewLabels);
             Emit(result.Issues);
 
@@ -84,11 +85,13 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
             {
                 // Cada stayListing es una página (StayListingController, 006 vuelta 3): su URL viaja con la estadía para que
                 // la lectura genérica la ofrezca (D2 = A) y una tarjeta lleve a ella. Con ella va la página de «Mi reserva»
-                // que la estadía declara, adonde lleva el correo de su reserva (D-006-H3).
+                // que la estadía declara, adonde lleva el correo de su reserva (D-006-H3). Y su lugar en el árbol, que es el
+                // orden que le dio el editor: la lectura lista en ese orden (D-006-P4b).
                 stays.Add(result.Value with
                 {
                     Url = UrlDe(node),
                     ReservationPageUrl = UrlDe(node.Value<IPublishedContent>(ReservationPageAlias)),
+                    TreeOrder = lugar,
                 });
             }
         }
@@ -126,7 +129,8 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
     }
 
     /// <summary>
-    /// El siteRoot configurado y los <c>stayListing</c> publicados bajo él.
+    /// El siteRoot configurado y los <c>stayListing</c> publicados bajo él, en el orden del árbol: el recorrido en
+    /// profundidad que hace el backoffice, cada nivel por su orden (D-006-P4b).
     /// </summary>
     private (IPublishedContent? Sitio, IReadOnlyList<IPublishedContent> Nodes) ResolveNodes()
     {

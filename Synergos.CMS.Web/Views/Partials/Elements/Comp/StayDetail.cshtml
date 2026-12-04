@@ -10,15 +10,21 @@
 @using Synergos.CMS.Web.Services.Lecturas
 @model IPublishedElement
 @inject IStayContentProvider Estadias
+@inject IEnumerable<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo> Lecturas
 @inject Microsoft.Extensions.Logging.ILogger<FichaDeLaEstadia> Log
 @{
     var elegida = Model.Value<IPublishedContent>("estadia");
-    var ficha = await FichaDeLaEstadiaEnLaPagina.LeerAsync(
+    var estadia = await FichaDeLaEstadiaEnLaPagina.EstadiaAsync(
         Estadias,
         elegida?.Value<string>("staySlug"),
         Log,
         Context.RequestAborted);
-    if (ficha == null) { return; }
+    if (estadia == null) { return; }
+    @* El «desde» de la estadía, el mismo de su tarjeta en Viajes (006, vuelta 4). *@
+    var ficha = FichaDeLaEstadiaEnLaPagina.Ficha(estadia) with
+    {
+        Desde = await FichaDeLaEstadiaEnLaPagina.DesdeAsync(Lecturas, estadia.StayId, Log, Context.RequestAborted),
+    };
 
     var title = Model.Value<string>("headingTitle");
     var ctaLink = Model.Value<Link>("ctaLink");

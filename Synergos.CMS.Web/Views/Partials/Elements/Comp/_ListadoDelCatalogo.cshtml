@@ -49,6 +49,11 @@
                 {
                     <p class="syn-card__subtitle">@tarjeta.Subtitulo</p>
                 }
+                @* El precio, si la lectura lo trae, con el rótulo que ella elige (006, vuelta 4): la pieza no sabe de noches. *@
+                @if (!string.IsNullOrWhiteSpace(tarjeta.Precio))
+                {
+                    <p class="syn-catalog-list__price">@tarjeta.Precio</p>
+                }
                 @if (hasCta)
                 {
                     <a class="syn-card__cta syn-catalog-list__cta" href="@ListadoDelCatalogoEnLaPagina.EnlaceConElId(ctaUrl, itemParam, tarjeta.Id)" aria-label="@($"{ctaLabel}: {tarjeta.Titulo}")">@ctaLabel</a>

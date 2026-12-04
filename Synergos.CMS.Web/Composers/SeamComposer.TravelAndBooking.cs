@@ -191,10 +191,23 @@ public sealed partial class SeamComposer
 
         // D-VERT-3, tanda 1 — los alojamientos en las lecturas genéricas (api/lecturas/viajes/…), de donde los saca la app:
         // la fuente de contenido con `cms`, y la muestra del stub con `demo` (el stub también la lista como fuente).
+        // 006, vuelta 4 (D-006-P4): cada estadía lleva su «desde», lo más barato que cotiza el MISMO motor que cobra en
+        // la noche de referencia (mañana, en la hora del sitio), con el plazo y la caché del reloj inyectado. El rótulo
+        // lo elige la lectura con su clave de diccionario: el listado lo pinta sin saber de noches.
+        services.AddSingleton(sp => new PrecioDesdeDeLasEstadias(
+            sp.GetRequiredService<IRoomAvailabilityProvider>(),
+            sp.GetRequiredService<IPriceFormatter>(),
+            sp.GetService<TimeProvider>(),
+            sp.GetService<IOptions<ListadosSettings>>()?.Value.Zona()));
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEstadias.Lectura(
             sp.GetRequiredService<IStayContentProvider>() as ICatalogSource<StayDetail>
                 ?? sp.GetRequiredService<ICatalogSource<StayDetail>>(),
-            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue));
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+            sp.GetRequiredService<PrecioDesdeDeLasEstadias>(),
+            texto => Synergos.CMS.Web.Services.Lecturas.RotuloDelPrecioDesde.Rotulo(
+                sp.GetService<Umbraco.Cms.Core.Dictionary.ICultureDictionaryFactory>()?.CreateDictionary(System.Globalization.CultureInfo.CurrentUICulture)[
+                    Synergos.CMS.Web.Services.Lecturas.RotuloDelPrecioDesde.Clave],
+                texto)));
 
         // D-VERT-3.1b, tanda 3 — los viajes en las lecturas genéricas de pedidos (api/lecturas/viajes/pedidos): por
         // ViajesDelViajero, lo mismo que «Mis viajes» (los del correo de la sesión), sin el nombre ni el correo del checkout.
