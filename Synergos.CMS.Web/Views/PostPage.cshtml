@@ -80,6 +80,10 @@
                         {
                             <img src="@Synergos.CMS.Web.Services.ImagenesDeBlogs.Avatar(author.AuthorAvatar.Url())" alt="@authorName" loading="lazy" />
                         }
+                        else
+                        {
+                            <span class="syn-author__initials" aria-hidden="true">@Synergos.CMS.Web.Services.InicialesDelAvatar.De(authorName)</span>
+                        }
                     </span>
                     <span class="syn-author__info">
                         <span class="syn-author__name">@authorName</span>

@@ -96,6 +96,18 @@ public sealed partial class SeamComposer
             sp.GetRequiredService<IEnrollmentService>(),
             sp.GetRequiredService<IPriceFormatter>()));
 
+        // Decisión A de 001 — las opiniones de los cursos, con UNA regla para la academia y para la lectura genérica
+        // (api/lecturas/educacion/catalogo/{id}/resenas): opina quien tiene una matrícula activa en el curso, una por
+        // estudiante y curso, y la calificación del curso es el promedio de las verificadas.
+        services.AddSingleton<ResenasDeCursos>(sp => new ResenasDeCursos(
+            sp.GetRequiredService<IJsonEntityStore>(),
+            new MatriculasDelEstudiante(sp.GetRequiredService<StubEnrollmentService>(), sp.GetService<RegistroDeMatriculasDeLaPuerta>()),
+            sp.GetService<TimeProvider>(),
+            sp.GetRequiredService<IOptions<ListadosSettings>>().Value.Zona()));
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDeResenas>(sp => new Synergos.CMS.Web.Services.Lecturas.LecturaDeResenasDeEducacion(
+            sp.GetRequiredService<ICourseCatalogProvider>(),
+            sp.GetRequiredService<ResenasDeCursos>()));
+
         // D-VERT-3, tanda 2 — los cursos en las lecturas genéricas (api/lecturas/educacion/…), sobre la MISMA fachada que la
         // academia, y con su misma regla de nivel. Transient, como las demás lecturas.
         services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeEducacion.Lectura(
