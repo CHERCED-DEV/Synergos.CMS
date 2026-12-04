@@ -1249,9 +1249,11 @@ public sealed class GovController : ControllerBase
             return Array.Empty<MessageDto>();
         }
 
-        var wanted = $"{MessagingContext}:{detail.Radicado}";
+        // El hilo del expediente es el de su radicado CON la entidad: el contexto lo pone quien abre el hilo.
+        var wanted = CorrespondenciaDelExpediente.Contexto(detail.Radicado);
         var inbox = await _messaging.GetInboxAsync(citizenEmail, cancellationToken);
-        var summary = inbox.FirstOrDefault(t => string.Equals(t.ContextRef, wanted, StringComparison.OrdinalIgnoreCase));
+        var summary = inbox.FirstOrDefault(t => string.Equals(t.ContextRef, wanted, StringComparison.OrdinalIgnoreCase)
+            && CorrespondenciaDelExpediente.EsConLaEntidad(t.Participants));
         if (summary is null)
         {
             return Array.Empty<MessageDto>();
@@ -1263,13 +1265,16 @@ public sealed class GovController : ControllerBase
             return Array.Empty<MessageDto>();
         }
 
+        // Sólo la entidad sale como «Entidad»; lo que no escribieron ni ella ni el ciudadano no es del expediente.
         return thread.Messages
+            .Where(m => CorrespondenciaDelExpediente.EsLaEntidad(m.From)
+                || string.Equals(m.From, citizenEmail, StringComparison.OrdinalIgnoreCase))
             .Select(m => new MessageDto(
                 Id: m.MessageId,
-                Author: string.Equals(m.From, citizenEmail, StringComparison.OrdinalIgnoreCase) ? detail.Citizen.Name : "Entidad",
+                Author: CorrespondenciaDelExpediente.EsLaEntidad(m.From) ? CorrespondenciaDelExpediente.Entidad : detail.Citizen.Name,
                 Body: m.Body,
                 CreatedAtUtc: m.SentAt,
-                Outgoing: string.Equals(m.From, citizenEmail, StringComparison.OrdinalIgnoreCase)))
+                Outgoing: !CorrespondenciaDelExpediente.EsLaEntidad(m.From)))
             .ToList();
     }
 

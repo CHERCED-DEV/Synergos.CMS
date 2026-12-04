@@ -32,7 +32,7 @@ public sealed class ContratoConsumidorViajesTests
     /// <summary>Cómo llamar a cada método con argumentos plausibles; el valor no importa, la forma sí.</summary>
     private static readonly Dictionary<string, Func<ViajesCapabilities, Task>> Recorrido = new(StringComparer.Ordinal)
     {
-        ["QuoteAsync"] = c => c.QuoteAsync([Ref.Create("viajes.tarifa", "vuelo/AV-8020")], Ct),
+        ["QuoteAsync"] = c => c.QuoteAsync([(Ref.Create("viajes.tarifa-noche", "hotel/caribe/DBL"), 2)], Ct),
         ["FindResourceAsync"] = c => c.FindResourceAsync(Ref.Create("viajes.producto", "vuelo/AV-8020"), Ct),
         ["HoldAsync"] = c => c.HoldAsync("rec-1", TimeWindow.Of(Dia, Dia.AddHours(2)), Viajero, Llave, Ct),
         ["ReleaseHoldAsync"] = c => c.ReleaseHoldAsync("h-1", Ct),

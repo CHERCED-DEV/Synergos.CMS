@@ -9,7 +9,14 @@ namespace Synergos.Bff.Viajes.Domain;
 /// <b>Sin precio, a propósito.</b> Si el total llegara del llamador, cualquiera reservaría la
 /// suite al precio de la estándar. Se cotiza contra <c>Api.Pricing</c>.
 /// </remarks>
-public sealed record TripItem(string ProductRef, string ProductLabel, DateTimeOffset Start, DateTimeOffset End);
+public sealed record TripItem(
+    string ProductRef, string ProductLabel, DateTimeOffset Start, DateTimeOffset End,
+    string? Unidad = null, int? Tramos = null, int? Adultos = null, int? Ninos = null)
+{
+    /// <summary>Lo que se cotiza por este ítem: las líneas de su parada (tarifa por cantidad), con la regla de la puerta.</summary>
+    public IReadOnlyList<(Ref Sujeto, int Cantidad)> Lineas()
+        => new ParadaDelViaje(ProductRef, ProductLabel, Start, End, Unidad: Unidad, Tramos: Tramos, Adultos: Adultos, Ninos: Ninos).Lineas();
+}
 
 /// <summary>
 /// El flujo de reservar un viaje — <b>el ORDEN, que es lo del dominio</b>.
@@ -139,8 +146,10 @@ public sealed class TripFlow
 
         // 2. Cuánto cuesta el viaje entero. Una sola cotización: el precio de un paquete no es
         //    necesariamente la suma de sus partes, y preguntarlo por ítem cerraría esa puerta.
-        var cotizacion = await _caps.QuoteAsync(
-            items.Select(i => TravelSubject.PriceOf(i.ProductRef)).ToList(), ct);
+        //    Cada ítem con la tarifa de su unidad —por noche, por día, por trayecto— y su cantidad, como en la puerta: un
+        //    alojamiento marcado «por noche» se cotiza con `viajes.tarifa-noche` por sus noches, que es lo que publica el
+        //    manifiesto (D-006-T, 006). Sin marca, la tarifa del producto, como siempre.
+        var cotizacion = await _caps.QuoteAsync(items.SelectMany(i => i.Lineas()).ToList(), ct);
         if (!cotizacion.IsOk)
         {
             return await AbortarAsync(saga, cotizacion.Rejection!, "no se pudo cotizar el viaje", ct);

@@ -655,21 +655,17 @@ public sealed class RealtyController : ControllerBase
     [HttpGet("saved/{id}/matches")]
     public async Task<IActionResult> SavedMatches(string id, CancellationToken cancellationToken)
     {
-        var (denied, _) = RequireUser();
+        var (denied, actorId) = RequireUser();
         if (denied is not null) { return denied; }
         if (string.IsNullOrWhiteSpace(id))
         {
             return BadRequest(new { error = "El id de la búsqueda es requerido." });
         }
 
-        SavedSearchMatches matches;
-        try
+        // La búsqueda se busca ENTRE las de quien pide: la de otro y la que no existe dan el mismo 404.
+        if (await _savedSearches.GetMatchesForOwnerAsync(actorId, id, cancellationToken) is not { } matches)
         {
-            matches = await _savedSearches.GetMatchesAsync(id.Trim(), cancellationToken);
-        }
-        catch (ArgumentException ex)
-        {
-            return NotFound(new { error = ex.Motivo() });
+            return NotFound(new { error = "Búsqueda no encontrada." });
         }
 
         return Ok(new SavedMatchesResponse(
