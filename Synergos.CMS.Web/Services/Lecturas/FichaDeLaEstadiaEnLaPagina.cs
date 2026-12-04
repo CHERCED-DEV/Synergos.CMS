@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Synergos.CMS.Interfaces;
 
 namespace Synergos.CMS.Web.Services.Lecturas;
@@ -11,6 +12,19 @@ public sealed record FichaDeLaEstadia(
     IReadOnlyList<string> Fotos,
     IReadOnlyList<string> Servicios,
     IReadOnlyList<StaySpec> Datos);
+
+/// <summary>
+/// Lo que pinta el parcial de la ficha (<c>Elements/Comp/_FichaDeLaEstadia</c>): la ficha y lo que pone quien la coloca.
+/// Lo usan el bloque «Ficha de la estadía» y la página de la estadía (006, vuelta 3).
+/// </summary>
+/// <param name="Titulo">El encabezado de la ficha; <c>null</c> en la página de la estadía, que ya tiene su h1.</param>
+public sealed record FichaEnLaPagina(
+    FichaDeLaEstadia Ficha,
+    string? Titulo,
+    string? Subtitulo,
+    string? CtaLabel,
+    string? CtaUrl,
+    string Clases);
 
 /// <summary>
 /// Lo que pinta el bloque «Ficha de la estadía» (<c>elementCompStayDetail</c>, 006-viajes-hoteles D-006-H1): el sitio de
@@ -34,6 +48,17 @@ public static class FichaDeLaEstadiaEnLaPagina
         string? slug,
         ILogger? log = null,
         CancellationToken cancellationToken = default)
+        => await EstadiaAsync(estadias, slug, log, cancellationToken) is { } estadia ? Ficha(estadia) : null;
+
+    /// <summary>
+    /// La estadía con <paramref name="slug"/>, con el criterio del slug EXACTO (un código de habitación no es una
+    /// estadía), o null si no la hay o la lectura falla.
+    /// </summary>
+    public static async Task<StayDetail?> EstadiaAsync(
+        IStayContentProvider? estadias,
+        string? slug,
+        ILogger? log = null,
+        CancellationToken cancellationToken = default)
     {
         var buscado = slug?.Trim();
         if (estadias is null || string.IsNullOrEmpty(buscado))
@@ -45,7 +70,7 @@ public static class FichaDeLaEstadiaEnLaPagina
         {
             var estadia = await estadias.GetStayAsync(buscado, cancellationToken);
             return estadia is not null && string.Equals(estadia.StayId, buscado, StringComparison.OrdinalIgnoreCase)
-                ? Ficha(estadia)
+                ? estadia
                 : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -53,6 +78,50 @@ public static class FichaDeLaEstadiaEnLaPagina
             log?.LogWarning(ex, "La estadía {Estadia} no se pudo leer; la ficha no se pinta.", buscado);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Los datos estructurados de la página de la estadía (<c>schema.org/LodgingBusiness</c>), SÓLO con lo que la estadía
+    /// dice de sí: su nombre, su ciudad, su región y sus fotos (con la URL absoluta). Ni calificación ni precios: una
+    /// estadía de muestra no tiene opiniones, y el precio depende de las fechas.
+    /// </summary>
+    /// <param name="origen">El esquema y el host de la petición (<c>https://synergos.local</c>), para las URL absolutas.</param>
+    public static string DatosEstructurados(StayDetail estadia, string origen, string? urlDeLaPagina)
+    {
+        ArgumentNullException.ThrowIfNull(estadia);
+        var raiz = (origen ?? string.Empty).TrimEnd('/');
+        string Absoluta(string url) => url.Contains("://", StringComparison.Ordinal) ? url : raiz + "/" + url.TrimStart('/');
+
+        var datos = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "LodgingBusiness",
+            ["name"] = estadia.Name.Trim(),
+        };
+        if (!string.IsNullOrWhiteSpace(urlDeLaPagina))
+        {
+            datos["url"] = Absoluta(urlDeLaPagina);
+        }
+        var fotos = estadia.Gallery.Where(g => !string.IsNullOrWhiteSpace(g)).Select(Absoluta).ToList();
+        if (fotos.Count > 0)
+        {
+            datos["image"] = fotos;
+        }
+        var direccion = new Dictionary<string, object>(StringComparer.Ordinal) { ["@type"] = "PostalAddress" };
+        if (!string.IsNullOrWhiteSpace(estadia.City))
+        {
+            direccion["addressLocality"] = estadia.City.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(estadia.Region))
+        {
+            direccion["addressRegion"] = estadia.Region.Trim();
+        }
+        if (direccion.Count > 1)
+        {
+            datos["address"] = direccion;
+        }
+        // System.Text.Json escapa «<» y «>» por defecto: el JSON no puede cerrar el <script> en el que va.
+        return JsonSerializer.Serialize(datos);
     }
 
     /// <summary>La estadía en la forma que pinta la vista.</summary>

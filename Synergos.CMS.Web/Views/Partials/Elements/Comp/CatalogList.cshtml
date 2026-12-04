@@ -15,17 +15,12 @@
         Model.Value<string>("catalogVertical"),
         Model.Value<string>("subtitleAttribute"),
         ListadoDelCatalogoEnLaPagina.Maximo(Model.Value<string>("maxItems")),
+        ListadoDelCatalogoEnLaPagina.Filtros(Model.Value<string>("catalogFilter")),
         Log,
         Context.RequestAborted);
     if (tarjetas.Count == 0) { return; }
 
-    var title = Model.Value<string>("headingTitle");
-    var subtitle = Model.Value<string>("headingSubtitle");
-    var ctaLabel = Model.Value<string>("ctaLabel");
     var ctaLink = Model.Value<Link>("ctaLink");
-    var ctaUrl = ctaLink?.Url;
-    var hasCta = !string.IsNullOrWhiteSpace(ctaLabel) && !string.IsNullOrWhiteSpace(ctaUrl);
-    var itemParam = Model.Value<string>("ctaItemParam");
     var variant = Model.Value<string>("variantKey");
     var cssClass = Model.Value<string>("cssClass");
     var classes = string.Join(" ", new[]
@@ -35,37 +30,11 @@
         string.IsNullOrWhiteSpace(cssClass) ? null : cssClass,
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
 }
-<section class="@classes">
-    @if (!string.IsNullOrWhiteSpace(title))
-    {
-        <h2 class="syn-catalog-list__title">@title</h2>
-    }
-    @if (!string.IsNullOrWhiteSpace(subtitle))
-    {
-        <p class="syn-catalog-list__subtitle">@subtitle</p>
-    }
-    <ul class="syn-catalog-list__items" role="list">
-        @foreach (var tarjeta in tarjetas)
-        {
-            <li class="syn-card syn-card--outlined syn-catalog-list__item">
-                @if (!string.IsNullOrWhiteSpace(tarjeta.Imagen))
-                {
-                    <img class="syn-catalog-list__image" src="@Synergos.CMS.Web.Services.ImagenServida.Url(tarjeta.Imagen, 640)" alt="" loading="lazy" />
-                }
-                else if (!string.IsNullOrEmpty(tarjeta.Iniciales))
-                {
-                    <span class="syn-catalog-list__initials" aria-hidden="true">@tarjeta.Iniciales</span>
-                }
-                <h3 class="syn-card__title">@tarjeta.Titulo</h3>
-                @if (!string.IsNullOrWhiteSpace(tarjeta.Subtitulo))
-                {
-                    <p class="syn-card__subtitle">@tarjeta.Subtitulo</p>
-                }
-                @if (hasCta)
-                {
-                    <a class="syn-card__cta syn-catalog-list__cta" href="@ListadoDelCatalogoEnLaPagina.EnlaceConElId(ctaUrl, itemParam, tarjeta.Id)" aria-label="@($"{ctaLabel}: {tarjeta.Titulo}")">@ctaLabel</a>
-                }
-            </li>
-        }
-    </ul>
-</section>
+@await Html.PartialAsync("Elements/Comp/_ListadoDelCatalogo", new ListadoEnLaPagina(
+    tarjetas,
+    Model.Value<string>("headingTitle"),
+    Model.Value<string>("headingSubtitle"),
+    Model.Value<string>("ctaLabel"),
+    ctaLink?.Url,
+    Model.Value<string>("ctaItemParam"),
+    classes))

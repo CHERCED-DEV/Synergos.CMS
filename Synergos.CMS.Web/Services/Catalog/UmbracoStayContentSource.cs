@@ -28,6 +28,10 @@ namespace Synergos.CMS.Web.Services.Catalog;
 public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
 {
     internal const string Vertical = "Booking";
+
+    /// <summary>La propiedad «Página de "Mi reserva"» del <c>stayListing</c> (D-006-H3).</summary>
+    internal const string ReservationPageAlias = "stayReservationPage";
+
     private const string StayListingAlias = "stayListing";
     private const string SiteRootAlias = "siteRoot";
 
@@ -78,7 +82,14 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
 
             if (result.Value is not null)
             {
-                stays.Add(result.Value);
+                // Cada stayListing es una página (StayListingController, 006 vuelta 3): su URL viaja con la estadía para que
+                // la lectura genérica la ofrezca (D2 = A) y una tarjeta lleve a ella. Con ella va la página de «Mi reserva»
+                // que la estadía declara, adonde lleva el correo de su reserva (D-006-H3).
+                stays.Add(result.Value with
+                {
+                    Url = UrlDe(node),
+                    ReservationPageUrl = UrlDe(node.Value<IPublishedContent>(ReservationPageAlias)),
+                });
             }
         }
 
@@ -248,6 +259,13 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
             .Select(m => m?.Url() ?? string.Empty)
             .Where(u => u.Length > 0)
             .ToList();
+    }
+
+    /// <summary>La URL de una página publicada, o null si no tiene ruta (Umbraco dice «#»).</summary>
+    private static string? UrlDe(IPublishedContent? pagina)
+    {
+        var url = pagina?.Url();
+        return string.IsNullOrWhiteSpace(url) || url == "#" ? null : url;
     }
 
     private static IReadOnlyList<string> ReadTextList(IPublishedContent node, string alias)

@@ -36,7 +36,11 @@ public sealed class BookingWizardResolutor : IResolutorSynHost<BookingWizardProp
 
         // La estadía elegida (D-006-H1) es la identidad del asistente: su nombre y su slug, que limita la búsqueda a sus
         // habitaciones. Lo que no es una estadía (sin slug) no cuenta, y queda lo de siempre.
-        var estadia = elemento.Value<IPublishedContent>(_fallback, "estadia");
+        // El asistente de un bloque lleva la estadía que eligió el editor; el de la PÁGINA de una estadía (006, vuelta 3) la
+        // lleva a ella misma: el elemento es el stayListing.
+        var estadia = elemento is IPublishedContent { ContentType.Alias: "stayListing" } propia
+            ? propia
+            : elemento.Value<IPublishedContent>(_fallback, "estadia");
         var slug = estadia?.Value<string>(_fallback, "staySlug")?.Trim().ToLowerInvariant();
         var nombre = string.IsNullOrEmpty(slug) ? null : estadia!.Value<string>(_fallback, "stayName")?.Trim();
 

@@ -76,9 +76,10 @@ public sealed class ReservaDeHotelQueAvisa : IHotelBookingService
         if (pago is { Outcome: HotelPaymentOutcome.Confirmed })
         {
             var reserva = pago.Reservation;
-            var filas = await FilasAsync(reserva, cancellationToken);
+            var estadia = await EstadiaAsync(reserva, cancellationToken);
+            var filas = Filas(reserva, estadia);
             filas["Política"] = _politica.Evaluate(reserva.RatePlanCode, reserva.CheckIn, Hoy()).Description;
-            await AvisarAsync(NotificationTypes.HotelReservationConfirmed, reserva, reserva.TotalPrice, filas, cancellationToken);
+            await AvisarAsync(NotificationTypes.HotelReservationConfirmed, reserva, estadia, reserva.TotalPrice, filas, cancellationToken);
         }
         return pago;
     }
@@ -96,42 +97,64 @@ public sealed class ReservaDeHotelQueAvisa : IHotelBookingService
             var devolucion = DevolucionDeLaReserva.De(
                 reserva.TotalPrice,
                 new CancellationOutcome(cancelacion.Refundable, cancelacion.PenaltyAmount, cancelacion.PolicyDescription));
-            var filas = await FilasAsync(reserva, cancellationToken);
+            var estadia = await EstadiaAsync(reserva, cancellationToken);
+            var filas = Filas(reserva, estadia);
             filas["Te devolvemos"] = Pesos(devolucion.Devuelto, reserva.Currency)
                 + (devolucion.Devuelto > 0m && !string.Equals(cancelacion.RefundStatus, nameof(PaymentStatus.Refunded), StringComparison.Ordinal)
                     ? " (en proceso)"
                     : string.Empty);
             filas["Se retiene"] = Pesos(devolucion.Retenido, reserva.Currency);
-            await AvisarAsync(NotificationTypes.HotelReservationCancelled, reserva, null, filas, cancellationToken);
+            await AvisarAsync(NotificationTypes.HotelReservationCancelled, reserva, estadia, null, filas, cancellationToken);
         }
         return cancelacion;
     }
 
-    private async Task<Dictionary<string, string>> FilasAsync(Reservation reserva, CancellationToken cancellationToken)
+    /// <summary>La estadía que declara la habitación reservada, o <c>null</c> si no se sabe.</summary>
+    private async Task<StayDetail?> EstadiaAsync(Reservation reserva, CancellationToken cancellationToken)
+    {
+        if (_estadias is null)
+        {
+            return null;
+        }
+        try
+        {
+            return await _estadias.GetStayAsync(reserva.RoomTypeCode, cancellationToken) is { } estadia
+                && estadia.RoomTypeCodes.Contains(reserva.RoomTypeCode, StringComparer.OrdinalIgnoreCase)
+                    ? estadia
+                    : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // La estadía adorna el correo y elige su página; sin ella, el correo sale igual, con la ruta configurada.
+            return null;
+        }
+    }
+
+    private static Dictionary<string, string> Filas(Reservation reserva, StayDetail? estadia)
     {
         var filas = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (_estadias is not null)
+        if (estadia is not null)
         {
-            try
-            {
-                if (await _estadias.GetStayAsync(reserva.RoomTypeCode, cancellationToken) is { } estadia
-                    && estadia.RoomTypeCodes.Contains(reserva.RoomTypeCode, StringComparer.OrdinalIgnoreCase))
-                {
-                    filas["Estadía"] = estadia.Name;
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // El nombre de la estadía adorna el correo; sin él, el correo sale igual.
-            }
+            filas["Estadía"] = estadia.Name;
         }
         filas["Entrada"] = reserva.CheckIn.ToString("d 'de' MMMM 'de' yyyy", EsCo);
         filas["Salida"] = reserva.CheckOut.ToString("d 'de' MMMM 'de' yyyy", EsCo);
         return filas;
     }
 
+    /// <summary>
+    /// Adónde lleva el correo (D-006-H3): la página de «Mi reserva» que declara la estadía; sin ella, la página de la
+    /// propia estadía; sin página, la ruta configurada. Una reserva hecha desde Viajes no abre «Mi reserva» en el marco de
+    /// Hoteles.
+    /// </summary>
+    private string Enlace(StayDetail? estadia, string llave)
+        => _ajustes.EnlaceEn(estadia?.ReservationPageUrl, llave)
+            ?? _ajustes.EnlaceEn(estadia?.Url, llave)
+            ?? _ajustes.EnlaceCon(llave);
+
     private Task AvisarAsync(
-        string tipo, Reservation reserva, decimal? monto, IReadOnlyDictionary<string, string> filas, CancellationToken cancellationToken)
+        string tipo, Reservation reserva, StayDetail? estadia, decimal? monto, IReadOnlyDictionary<string, string> filas,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(reserva.GuestEmail))
         {
@@ -147,7 +170,7 @@ public sealed class ReservaDeHotelQueAvisa : IHotelBookingService
             Amount: monto,
             Currency: reserva.Currency,
             Data: filas,
-            ActionPath: _ajustes.EnlaceCon(_llaves.Firmar(reserva.Id))), cancellationToken);
+            ActionPath: Enlace(estadia, _llaves.Firmar(reserva.Id))), cancellationToken);
     }
 
     private DateOnly Hoy() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_ahora(), _zona).DateTime);

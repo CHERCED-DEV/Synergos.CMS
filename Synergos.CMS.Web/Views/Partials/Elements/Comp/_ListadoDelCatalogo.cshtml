@@ -1,0 +1,59 @@
+@*
+    Las tarjetas de una lectura del catálogo, ya leídas (D-003-V2): las pinta el bloque «Listado del catálogo» (CatalogList)
+    y la página de una estadía en «Otras estadías en <ciudad>» (006, vuelta 3).
+*@
+@using Synergos.CMS.Web.Services.Lecturas
+@model ListadoEnLaPagina
+@{
+    var tarjetas = Model.Tarjetas;
+    var title = Model.Titulo;
+    var subtitle = Model.Subtitulo;
+    var ctaLabel = Model.CtaLabel;
+    var ctaUrl = Model.CtaUrl;
+    var hasCta = !string.IsNullOrWhiteSpace(ctaLabel) && !string.IsNullOrWhiteSpace(ctaUrl);
+    var itemParam = Model.ItemParam;
+    var classes = Model.Clases;
+}
+<section class="@classes">
+    @if (!string.IsNullOrWhiteSpace(title))
+    {
+        <h2 class="syn-catalog-list__title">@title</h2>
+    }
+    @if (!string.IsNullOrWhiteSpace(subtitle))
+    {
+        <p class="syn-catalog-list__subtitle">@subtitle</p>
+    }
+    <ul class="syn-catalog-list__items" role="list">
+        @foreach (var tarjeta in tarjetas)
+        {
+            <li class="syn-card syn-card--outlined syn-catalog-list__item">
+                @if (!string.IsNullOrWhiteSpace(tarjeta.Imagen))
+                {
+                    @* Con página propia (una estadía) la foto es la portada de la tarjeta; sin ella, el avatar de siempre. *@
+                    <img class="@(string.IsNullOrWhiteSpace(tarjeta.Url) ? "syn-catalog-list__image" : "syn-catalog-list__cover")" src="@Synergos.CMS.Web.Services.ImagenServida.Url(tarjeta.Imagen, 640)" alt="" loading="lazy" />
+                }
+                @* La página del elemento, si la tiene (una estadía, 006 vuelta 3): el nombre lleva a ella. *@
+                else if (!string.IsNullOrEmpty(tarjeta.Iniciales))
+                {
+                    <span class="syn-catalog-list__initials" aria-hidden="true">@tarjeta.Iniciales</span>
+                }
+                @if (!string.IsNullOrWhiteSpace(tarjeta.Url))
+                {
+                    <h3 class="syn-card__title"><a class="syn-catalog-list__link" href="@tarjeta.Url">@tarjeta.Titulo</a></h3>
+                }
+                else
+                {
+                    <h3 class="syn-card__title">@tarjeta.Titulo</h3>
+                }
+                @if (!string.IsNullOrWhiteSpace(tarjeta.Subtitulo))
+                {
+                    <p class="syn-card__subtitle">@tarjeta.Subtitulo</p>
+                }
+                @if (hasCta)
+                {
+                    <a class="syn-card__cta syn-catalog-list__cta" href="@ListadoDelCatalogoEnLaPagina.EnlaceConElId(ctaUrl, itemParam, tarjeta.Id)" aria-label="@($"{ctaLabel}: {tarjeta.Titulo}")">@ctaLabel</a>
+                }
+            </li>
+        }
+    </ul>
+</section>

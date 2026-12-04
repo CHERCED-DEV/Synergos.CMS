@@ -36,6 +36,10 @@ public sealed record ConsultaDelCatalogo(
 /// (la tienda: <c>marca</c> y <c>categoria</c>; un evento: <c>fecha</c> y <c>lugar</c>). <see cref="PrecioAntes"/> es
 /// el precio de antes de una oferta, mayor que <see cref="Precio"/>, o nulo (014-despiece-tienda, I5).
 /// </summary>
+/// <param name="Url">
+/// La página del elemento en el sitio, SÓLO si la tiene (006, vuelta 3, D2 = A): una estadía del catálogo de Viajes es una
+/// página. Es SUMANDO: un vertical que no la trae no cambia, y en el JSON no aparece.
+/// </param>
 public sealed record ElementoDelCatalogo(
     string Id,
     string Titulo,
@@ -44,7 +48,9 @@ public sealed record ElementoDelCatalogo(
     Precio? PrecioAntes,
     Calificacion? Calificacion,
     int? Disponibles,
-    IReadOnlyDictionary<string, string> Atributos);
+    IReadOnlyDictionary<string, string> Atributos,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Url = null);
 
 /// <summary>Un valor de una faceta, con cuántos elementos lo tienen.</summary>
 public sealed record ValorDeLaFaceta(string Valor, string Etiqueta, int Cantidad);

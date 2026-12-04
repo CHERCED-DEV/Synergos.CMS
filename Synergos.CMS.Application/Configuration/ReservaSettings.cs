@@ -58,4 +58,19 @@ public sealed class ReservaSettings
 
     /// <summary>La ruta con la llave puesta, escapada para ir en la consulta.</summary>
     public string EnlaceCon(string llave) => Ruta.Replace(Marcador, Uri.EscapeDataString(llave), StringComparison.Ordinal);
+
+    /// <summary>
+    /// La llave en <paramref name="pagina"/>, una página que declara el contenido (D-006-H3), con el MISMO parámetro de
+    /// <see cref="Ruta"/>: es el que lee el asistente de la página. <c>null</c> si no es una ruta del sitio (<c>/…</c>).
+    /// </summary>
+    public string? EnlaceEn(string? pagina, string llave)
+    {
+        if (string.IsNullOrWhiteSpace(pagina) || pagina[0] != '/' || pagina.StartsWith("//", StringComparison.Ordinal)
+            || pagina.Contains('\\', StringComparison.Ordinal) || pagina.Contains('#', StringComparison.Ordinal))
+        {
+            return null;
+        }
+        var separador = pagina.Contains('?', StringComparison.Ordinal) ? '&' : '?';
+        return $"{pagina}{separador}{ParametroDe(Ruta)}={Uri.EscapeDataString(llave)}";
+    }
 }
