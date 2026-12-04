@@ -33,17 +33,20 @@ public sealed class ExamineSearchProvider : ISearchQuery
     private readonly IUmbracoContextAccessor _umbracoContextAccessor;
     private readonly IOptions<SearchSettings> _options;
     private readonly ILogger<ExamineSearchProvider> _logger;
+    private readonly IPublishedValueFallback _valueFallback;
 
     public ExamineSearchProvider(
         IExamineManager examineManager,
         IUmbracoContextAccessor umbracoContextAccessor,
         IOptions<SearchSettings> options,
-        ILogger<ExamineSearchProvider> logger)
+        ILogger<ExamineSearchProvider> logger,
+        IPublishedValueFallback valueFallback)
     {
         _examineManager = examineManager;
         _umbracoContextAccessor = umbracoContextAccessor;
         _options = options;
         _logger = logger;
+        _valueFallback = valueFallback;
     }
 
     public SearchResponse Search(SearchRequest request)
@@ -92,6 +95,8 @@ public sealed class ExamineSearchProvider : ISearchQuery
             if (!int.TryParse(result.Id, out var nodeId)) { continue; }
             var content = ctx.Content.GetById(nodeId);
             if (content is null) { continue; }
+            // «Ocultar de búsqueda» la saca del buscador, como del sitemap y de los motores (D-SEO-1).
+            if (OcultaDeLaBusqueda.Es(content, _valueFallback)) { continue; }
 
             var alias = content.ContentType.Alias;
             if (settings.ExcludedDocTypeAliases.Contains(alias, StringComparer.OrdinalIgnoreCase))
