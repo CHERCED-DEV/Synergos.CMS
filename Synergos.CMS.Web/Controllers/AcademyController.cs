@@ -219,7 +219,7 @@ public sealed class AcademyController : ControllerBase
             "price-asc" => courses.OrderBy(c => c.Price).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
             "price-desc" => courses.OrderByDescending(c => c.Price).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
             // Por la calificación de las opiniones (decisión A); los cursos sin opiniones van al final.
-            "rating" => courses.OrderByDescending(c => PromedioDe(calificaciones, c.Id)).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
+            "rating" => PorCalificacion(courses, c => c.Id, c => c.Title, calificaciones),
             "newest" => courses.OrderByDescending(c => c.PublishedAt).ThenBy(c => c.Title, StringComparer.Ordinal).ToList(),
             _ => courses,
         };
@@ -308,7 +308,12 @@ public sealed class AcademyController : ControllerBase
             // opiniones verificadas no hay resumen: ni 0 ni una nota sembrada.
             Reviews: opiniones.Select(ToReviewDto).ToList(),
             ReviewSummary: ResumenDeOpiniones(opiniones, calificacion),
-            CanReview: _resenas is not null && await _resenas.PuedeResenarAsync(_gate, detail.Course.Id, cancellationToken)));
+            CanReview: _resenas is not null && await _resenas.PuedeResenarAsync(_gate, detail.Course.Id, cancellationToken),
+            // Lo que se le pregunta a quien opina, aunque nadie haya opinado todavía: sin esto, el primero no podía
+            // calificar los criterios (D-VERT-3.1c).
+            ReviewCriteria: _resenas is null
+                ? []
+                : ResenasDeCursos.Criterios.Select(c => new CourseReviewPromptDto(c.Id, c.Etiqueta)).ToList()));
     }
 
     // ── 2b. Opiniones del curso (decisión A de 001) ────────────────────
@@ -377,6 +382,20 @@ public sealed class AcademyController : ControllerBase
     private static double? PromedioDe(IReadOnlyDictionary<string, Calificacion> calificaciones, string cursoId)
         => calificaciones.TryGetValue(cursoId, out var calificacion) ? calificacion.Promedio : null;
 
+    /// <summary>
+    /// El orden por calificación, UNO para «Mejor valorados» y para la consola (D-VERT-3.1c): el promedio de las opiniones
+    /// verificadas de mayor a menor, los cursos sin opiniones al final, y los empates por título.
+    /// </summary>
+    internal static IReadOnlyList<T> PorCalificacion<T>(
+        IEnumerable<T> filas,
+        Func<T, string> id,
+        Func<T, string> titulo,
+        IReadOnlyDictionary<string, Calificacion> calificaciones)
+        => filas
+            .OrderByDescending(f => PromedioDe(calificaciones, id(f)))
+            .ThenBy(titulo, StringComparer.Ordinal)
+            .ToList();
+
     private static CourseReviewDto ToReviewDto(ResenaDeCurso r) => new(
         Id: r.Id,
         Author: r.Autor,
@@ -388,8 +407,8 @@ public sealed class AcademyController : ControllerBase
         Verified: r.Verificada);
 
     /// <summary>
-    /// El resumen de las opiniones verificadas, o nulo sin ninguna. Los criterios son los que alguien calificó: uno que nadie
-    /// calificó no sale, en vez de salir con 0.
+    /// El resumen de las opiniones verificadas, o nulo sin ninguna. Lleva los tres criterios; uno que nadie calificó sale sin
+    /// puntaje, en vez de salir con 0.
     /// </summary>
     private static CourseReviewSummaryDto? ResumenDeOpiniones(IReadOnlyList<ResenaDeCurso> opiniones, Calificacion? calificacion)
     {
@@ -405,16 +424,16 @@ public sealed class AcademyController : ControllerBase
             Distribution: Enumerable.Range(1, 5).Reverse()
                 .Select(estrellas => new CourseReviewBarDto(estrellas, verificadas.Count(r => r.Calificacion == estrellas)))
                 .ToList(),
+            // Los tres, siempre (D-VERT-3.1c): el que nadie calificó va sin puntaje, ausente y no 0.
             Criteria: ResenasDeCursos.Criterios
                 .Select(c => (Criterio: c, Notas: verificadas
                     .Where(r => r.Criterios.ContainsKey(c.Id))
                     .Select(r => r.Criterios[c.Id])
                     .ToList()))
-                .Where(x => x.Notas.Count > 0)
                 .Select(x => new CourseReviewCriterionDto(
                     x.Criterio.Id,
                     x.Criterio.Etiqueta,
-                    Math.Round(x.Notas.Average(), 1, MidpointRounding.AwayFromZero)))
+                    x.Notas.Count == 0 ? null : Math.Round(x.Notas.Average(), 1, MidpointRounding.AwayFromZero)))
                 .ToList());
     }
 
@@ -782,6 +801,10 @@ public sealed class AcademyController : ControllerBase
             // La de las opiniones verificadas (decisión A), como en el catálogo; sin opiniones, ausente.
             Rating: PromedioDe(calificaciones, ic.Course.Id))).ToList();
 
+        // En el orden de «Mejor valorados», con la MISMA regla (D-VERT-3.1c): la calificación de las opiniones, y los
+        // cursos sin opiniones al final. La nota del catálogo no ordena ni se pinta.
+        courses = PorCalificacion(courses, c => c.Id, c => c.Title, calificaciones).ToList();
+
         // Y QUIÉNES son esos alumnos, no sólo cuántos (#107). La consola listaba su portafolio y
         // no sabía nombrar a una sola persona: el conteo es un número hasta que se puede
         // contestar «¿quién se quedó en la lección 2?».
@@ -836,9 +859,8 @@ public sealed class AcademyController : ControllerBase
     {
         var catalogo = await _catalog.SearchAsync(new CourseQuery(), cancellationToken);
         var cursos = new List<InstructorCourse>(catalogo.Courses.Count);
-        foreach (var curso in catalogo.Courses
-            .OrderByDescending(c => c.Rating)
-            .ThenBy(c => c.Title, StringComparer.Ordinal))
+        // El orden lo pone la consola con la calificación de las opiniones (D-VERT-3.1c), no la nota del catálogo.
+        foreach (var curso in catalogo.Courses)
         {
             var cuentas = await _metrics.GetCourseStatsAsync(curso.Id, cancellationToken);
             cursos.Add(new InstructorCourse(curso, new CourseMetrics(cuentas.Students, cuentas.Revenue, propios.Currency, curso.Rating)));
@@ -1226,7 +1248,8 @@ public sealed class AcademyController : ControllerBase
         string Description,
         IReadOnlyList<CourseReviewDto>? Reviews = null,
         CourseReviewSummaryDto? ReviewSummary = null,
-        bool CanReview = false);
+        bool CanReview = false,
+        IReadOnlyList<CourseReviewPromptDto>? ReviewCriteria = null);
 
     /// <summary>Una opinión del curso como la lee la UI. El autor es el nombre visible, nunca el correo.</summary>
     public sealed record CourseReviewDto(
@@ -1251,8 +1274,11 @@ public sealed class AcademyController : ControllerBase
     /// <summary>Cuántas opiniones dieron <see cref="Stars"/> estrellas.</summary>
     public sealed record CourseReviewBarDto(int Stars, int Count);
 
-    /// <summary>El promedio de un criterio entre las opiniones que lo calificaron.</summary>
-    public sealed record CourseReviewCriterionDto(string Id, string Label, double Score);
+    /// <summary>El promedio de un criterio entre las opiniones que lo calificaron; sin ninguna, ausente.</summary>
+    public sealed record CourseReviewCriterionDto(string Id, string Label, double? Score);
+
+    /// <summary>Un criterio que se le pregunta a quien opina.</summary>
+    public sealed record CourseReviewPromptDto(string Id, string Label);
 
     /// <summary>Lo que manda la UI al opinar (<c>CourseReviewSubmission</c>): la nota, el título, el texto y los criterios.</summary>
     public sealed record CourseReviewRequest(
