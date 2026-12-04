@@ -385,8 +385,8 @@
   z-index: -1;
   pointer-events: none;
   background: radial-gradient(closest-side,
-    rgb(var(--syn-channel-ink) / 0.62) 0%,
-    rgb(var(--syn-channel-ink) / 0.54) 60%,
+    rgb(var(--syn-channel-ink) / 0.66) 0%,
+    rgb(var(--syn-channel-ink) / 0.58) 60%,
     rgb(var(--syn-channel-ink) / 0) 100%);
 }
 
