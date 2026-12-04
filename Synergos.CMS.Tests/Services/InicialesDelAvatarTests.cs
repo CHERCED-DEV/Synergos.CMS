@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Synergos.CMS.Web.Services;
 
 namespace Synergos.CMS.Tests.Services;
@@ -18,12 +17,12 @@ public class InicialesDelAvatarTests
     [InlineData("  ana  ", "A")]
     [InlineData("Ángela María Ruiz", "ÁR")]
     public void Toma_la_primera_y_la_ultima_palabra(string nombre, string esperado)
-        => InicialesDelAvatar.De(nombre).Should().Be(esperado);
+        => Assert.Equal(esperado, InicialesDelAvatar.De(nombre));
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     public void Sin_nombre_dice_interrogacion_como_el_feed(string? nombre)
-        => InicialesDelAvatar.De(nombre).Should().Be("?");
+        => Assert.Equal("?", InicialesDelAvatar.De(nombre));
 }
