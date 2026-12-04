@@ -10,6 +10,13 @@ public interface IContextoDeMensajes : ILecturaDeUnVertical
     /// <summary>Si el hilo con ese contexto es del vertical.</summary>
     bool EsDelVertical(string contexto);
 
+    /// <summary>
+    /// Si el hilo con ese contexto y esa <paramref name="contraparte"/> (tal como la guarda la mensajería) es del
+    /// vertical. El contexto lo pone quien abre el hilo; un vertical cuyos hilos son siempre con alguien en particular
+    /// (el expediente de Gobierno, con la entidad) lo exige aquí. Quien no lo necesita da lo de su contexto.
+    /// </summary>
+    bool EsDelVertical(string contexto, string contraparte) => EsDelVertical(contexto);
+
     /// <summary>El asunto del hilo, leído de lo que lo motivó (un pedido, un producto).</summary>
     Task<string> AsuntoAsync(string contexto, CancellationToken cancellationToken = default);
 

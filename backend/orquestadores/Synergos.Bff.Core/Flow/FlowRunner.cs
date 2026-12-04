@@ -389,7 +389,7 @@ public sealed class FlowRunner<TSaga> where TSaga : class, ISaga<TSaga>
     /// capacidad. La misma regla con que <see cref="AnticiparAsync"/> se niega, para que quien mapea «cotizar» no la
     /// repita con otros datos.
     /// </summary>
-    public bool SeAnticipa => LoQueEscribeAntesDeReservar(_flujo.Fases[0]).Count == 0;
+    public bool SeAnticipa => _flujo.Fases.Count > 0 && LoQueEscribeAntesDeReservar(_flujo.Fases[0]).Count == 0;
 
     /// <summary>La fase en la que quedó en duda <paramref name="saga"/> (001-P10 = A), o nula.</summary>
     public string? FaseEnDuda(TSaga saga) => _binding.FaseEnDuda(saga);

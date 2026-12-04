@@ -1,4 +1,5 @@
 using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.Web;
 
 namespace Synergos.CMS.Web.Services.Reservas;
 
@@ -18,6 +19,9 @@ public interface IFichasReservablesDelSitio
 {
     /// <summary>Las fichas con la composición «reservable» del sitio de <paramref name="pagina"/>, en el orden del árbol.</summary>
     IReadOnlyList<IPublishedContent> De(IPublishedContent pagina);
+
+    /// <summary>Las del sitio de la página de la petición (D-011-R3, la agenda del día); sin petición, ninguna.</summary>
+    IReadOnlyList<IPublishedContent> DeLaPeticion();
 }
 
 /// <summary>El recorrido de la caché publicada (como los catálogos), acotado al sitio de la página.</summary>
@@ -30,8 +34,18 @@ public sealed class FichasReservablesDelSitio : IFichasReservablesDelSitio
     public const int Tope = 50;
 
     private readonly IVariationContextAccessor _variacion;
+    private readonly IUmbracoContextAccessor? _contexto;
 
-    public FichasReservablesDelSitio(IVariationContextAccessor variacion) => _variacion = variacion;
+    public FichasReservablesDelSitio(IVariationContextAccessor variacion, IUmbracoContextAccessor? contexto = null)
+    {
+        _variacion = variacion;
+        _contexto = contexto;
+    }
+
+    public IReadOnlyList<IPublishedContent> DeLaPeticion()
+        => _contexto is not null && _contexto.TryGetUmbracoContext(out var c) && c.PublishedRequest?.PublishedContent is { } pagina
+            ? De(pagina)
+            : [];
 
     public IReadOnlyList<IPublishedContent> De(IPublishedContent pagina)
     {
