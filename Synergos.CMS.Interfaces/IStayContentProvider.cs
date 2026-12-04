@@ -28,6 +28,8 @@ public sealed record StayReviewSummary(
 /// las coordenadas de su propiedad en el mapa.
 /// <see cref="Url"/> es la página de la estadía en el sitio (006, vuelta 3): la pone la fuente del CMS, donde cada
 /// <c>stayListing</c> es una página; la muestra sembrada no la trae.
+/// <see cref="ReservationPageUrl"/> es la página de «Mi reserva» que la estadía declara (D-006-H3): adónde lleva el
+/// correo de su reserva. Sin ella, el correo va a <see cref="Url"/>.
 /// </summary>
 public sealed record StayDetail(
     string StayId,
@@ -42,7 +44,8 @@ public sealed record StayDetail(
     StayGeo Geo,
     StayReviewSummary Reviews,
     IReadOnlyList<string> RoomTypeCodes,
-    string? Url = null);
+    string? Url = null,
+    string? ReservationPageUrl = null);
 
 /// <summary>
 /// Contenido rico de estadías del dominio Booking (OLA 2 — doc 21 §2.2):
