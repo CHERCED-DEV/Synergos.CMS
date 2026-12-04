@@ -163,9 +163,50 @@ public sealed class ResenasDeCursosDeDosPersonasTests
         var resumen = (await FichaAsync(e, SinSesion())).GetProperty("reviewSummary");
         Assert.Equal(4d, resumen.GetProperty("average").GetDouble());
         Assert.Equal(1, resumen.GetProperty("distribution").EnumerateArray().Single(b => b.GetProperty("stars").GetInt32() == 4).GetProperty("count").GetInt32());
-        var criterio = Assert.Single(resumen.GetProperty("criteria").EnumerateArray());
-        Assert.Equal("claridad", criterio.GetProperty("id").GetString());
-        Assert.Equal(5d, criterio.GetProperty("score").GetDouble());
+        var criterios = resumen.GetProperty("criteria").EnumerateArray().ToDictionary(c => c.GetProperty("id").GetString()!);
+        Assert.Equal(["claridad", "utilidad", "ritmo"], criterios.Keys);
+        Assert.Equal(5d, criterios["claridad"].GetProperty("score").GetDouble());
+        Assert.Equal(JsonValueKind.Null, criterios["utilidad"].GetProperty("score").ValueKind);
+        Assert.Equal(JsonValueKind.Null, criterios["ritmo"].GetProperty("score").ValueKind);
+    }
+
+    [Fact]
+    public async Task Los_tres_criterios_se_preguntan_aunque_nadie_haya_opinado()
+    {
+        var e = await EscenarioAsync();
+
+        var ficha = await FichaAsync(e, Ana());
+
+        Assert.Equal(JsonValueKind.Null, ficha.GetProperty("reviewSummary").ValueKind);
+        Assert.Equal(
+            [("claridad", "Claridad"), ("utilidad", "Utilidad"), ("ritmo", "Ritmo")],
+            ficha.GetProperty("reviewCriteria").EnumerateArray()
+                .Select(c => (c.GetProperty("id").GetString(), c.GetProperty("label").GetString())));
+    }
+
+    [Fact]
+    public async Task La_consola_ordena_como_mejor_valorados_y_los_cursos_sin_opiniones_van_al_final()
+    {
+        const string SinOpiniones = "c-arte";
+        var e = await EscenarioAsync();
+        e.Cursos.SearchAsync(Arg.Any<CourseQuery>(), Arg.Any<CancellationToken>()).Returns(new CourseSearchResult(
+            [Resumen(SinOpiniones) with { Rating = 4.9 }, Resumen(Curso), Resumen(OtroCurso)], 3));
+        e.Cursos.GetForInstructorAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(new InstructorCoursesResult("admin@ejemplo.co", [], 0, 0m, "COP"));
+        await Academia(e, Ana()).SubmitCourseReview(Curso, Opinion(3, "Regular"), default);
+        await Academia(e, Beto()).SubmitCourseReview(OtroCurso, Opinion(5, "Excelente"), default);
+
+        var admin = Substitute.For<IMemberAccessGate>();
+        admin.IsAuthenticated.Returns(true);
+        admin.CurrentMemberEmail.Returns("admin@ejemplo.co");
+        admin.HasAnyRole(Arg.Any<string?>()).Returns(true);
+        var consola = Wire(await Academia(e, admin).InstructorCourses(default)).GetProperty("courses");
+        var mejorValorados = Wire(await Academia(e, SinSesion()).Courses(null, null, null, null, "rating", default)).GetProperty("courses");
+
+        string[] esperado = [OtroCurso, Curso, SinOpiniones];
+        Assert.Equal(esperado, consola.EnumerateArray().Select(c => c.GetProperty("id").GetString()));
+        Assert.Equal(esperado, mejorValorados.EnumerateArray().Select(c => c.GetProperty("id").GetString()));
+        Assert.Equal(JsonValueKind.Null, consola[2].GetProperty("rating").ValueKind);
     }
 
     [Fact]
