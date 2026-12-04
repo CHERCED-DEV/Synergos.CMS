@@ -54,4 +54,23 @@ public sealed class AsistenteDeUnaEstadiaTests
         Assert.Equal("Hoteles SynergosLabs", props.DestinationLabel);
         Assert.Null(props.Stay);
     }
+
+    [Fact] // 006, vuelta 3: en la PÁGINA de una estadía el elemento es la estadía misma
+    public void En_la_pagina_de_una_estadia_el_asistente_lleva_esa_estadia()
+    {
+        var pagina = ElementoFalso.Ficha(Resort, "Casa Getsemaní", ("staySlug", "ctg-getsemani"), ("stayName", "Casa Getsemaní Boutique"));
+        var tipo = Substitute.For<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContentType>();
+        tipo.Alias.Returns("stayListing");
+        pagina.ContentType.Returns(tipo);
+        var negocio = Substitute.For<INegocioDelSitio<NegocioDeBookingWizard>>();
+        negocio.Actual().Returns(new NegocioDeBookingWizard("/api/booking", CaminoDeCompra.Directa));
+        var caminos = Substitute.For<ICaminoDeLosFlujos>();
+        caminos.Decidir(Arg.Any<string>(), Arg.Any<string?>()).Returns(CaminoDeCompra.Directa);
+
+        var props = new BookingWizardResolutor(ElementoFalso.Fallback, negocio, caminos, NullLogger<BookingWizardResolutor>.Instance)
+            .Resolver(pagina).Props;
+
+        Assert.Equal("Casa Getsemaní Boutique", props.DestinationLabel);
+        Assert.Equal("ctg-getsemani", props.Stay);
+    }
 }

@@ -1,0 +1,79 @@
+@*
+    La ficha de una estadía (006, D-006-H1), ya leída: la pintan el bloque «Ficha de la estadía» (StayDetail) y la página
+    de la estadía (StayPage, vuelta 3). Sin título, no pinta su encabezado: la página ya tiene su h1.
+*@
+@using Synergos.CMS.Web.Services.Lecturas
+@model FichaEnLaPagina
+@{
+    var ficha = Model.Ficha;
+    var hasCta = !string.IsNullOrWhiteSpace(Model.CtaLabel) && !string.IsNullOrWhiteSpace(Model.CtaUrl);
+}
+<section class="@Model.Clases">
+    @if (!string.IsNullOrWhiteSpace(Model.Titulo))
+    {
+        <header class="syn-stay-detail__header">
+            @if (!string.IsNullOrWhiteSpace(ficha.Lugar))
+            {
+                <p class="syn-eyebrow syn-stay-detail__place">@ficha.Lugar</p>
+            }
+            <h2 class="syn-stay-detail__title">@Model.Titulo</h2>
+            @if (!string.IsNullOrWhiteSpace(Model.Subtitulo))
+            {
+                <p class="syn-stay-detail__subtitle">@Model.Subtitulo</p>
+            }
+        </header>
+    }
+    @if (ficha.Fotos.Count > 0)
+    {
+        <ul class="syn-stay-detail__gallery" role="list">
+            @for (var i = 0; i < ficha.Fotos.Count; i++)
+            {
+                <li class="syn-stay-detail__photo">
+                    <img src="@ficha.Fotos[i]" alt="@(i == 0 ? ficha.Nombre : string.Empty)" loading="@(i == 0 && string.IsNullOrWhiteSpace(Model.Titulo) ? "eager" : "lazy")" />
+                </li>
+            }
+        </ul>
+    }
+    <div class="syn-stay-detail__body">
+        <div class="syn-stay-detail__about">
+            @if (!string.IsNullOrWhiteSpace(ficha.Descripcion))
+            {
+                <p class="syn-paragraph syn-stay-detail__description">@ficha.Descripcion</p>
+            }
+            @if (ficha.Servicios.Count > 0)
+            {
+                <ul class="syn-stay-detail__amenities" role="list">
+                    @foreach (var servicio in ficha.Servicios)
+                    {
+                        <li class="syn-info-badge">@servicio</li>
+                    }
+                </ul>
+            }
+        </div>
+        @if (ficha.Datos.Count > 0 || !string.IsNullOrWhiteSpace(ficha.Direccion) || hasCta)
+        {
+            <aside class="syn-card syn-card--outlined syn-stay-detail__facts">
+                @if (!string.IsNullOrWhiteSpace(ficha.Direccion))
+                {
+                    <p class="syn-stay-detail__address">@ficha.Direccion</p>
+                }
+                @if (ficha.Datos.Count > 0)
+                {
+                    <dl class="syn-stay-detail__specs">
+                        @foreach (var dato in ficha.Datos)
+                        {
+                            <div class="syn-stay-detail__spec">
+                                <dt>@dato.Label</dt>
+                                <dd>@dato.Value</dd>
+                            </div>
+                        }
+                    </dl>
+                }
+                @if (hasCta)
+                {
+                    <a class="syn-button syn-button--primary syn-button--full syn-stay-detail__cta" href="@Model.CtaUrl">@Model.CtaLabel</a>
+                }
+            </aside>
+        }
+    </div>
+</section>
