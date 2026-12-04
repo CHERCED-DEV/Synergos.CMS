@@ -205,7 +205,8 @@ public sealed class InstructorRosterWiringTests
 
         var consola = await Consola();
 
-        Assert.Equal(["git", "excel", "sql"], consola.Courses.Select(c => c.Id));
+        // Sin opiniones, por título: la nota del catálogo (git 4.9, sql 4.5) ya no ordena la consola (D-VERT-3.1c).
+        Assert.Equal(["excel", "git", "sql"], consola.Courses.Select(c => c.Id));
         Assert.Equal(["Ana Rincón", "Beto Salas", "Caro Díaz"], consola.Students.Select(s => s.Name).Order(StringComparer.Ordinal));
         Assert.Equal("mat-ana", consola.Students.Single(s => s.Name == "Ana Rincón").MatriculaDevolvible);
         Assert.Equal((3, 360_000m), (consola.TotalStudents, consola.TotalRevenue));

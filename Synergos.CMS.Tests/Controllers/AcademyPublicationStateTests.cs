@@ -108,7 +108,11 @@ public sealed class AcademyPublicationStateTests
 
         var body = Json(await BuildSut().InstructorCourses(default));
 
-        Assert.Equal(new[] { CourseStatuses.Draft, CourseStatuses.Published }, Rows(body, "status"));
+        // Por curso y no por fila: sin opiniones, la consola ordena por título (D-VERT-3.1c).
+        var estados = body.GetProperty("courses").EnumerateArray()
+            .ToDictionary(c => c.GetProperty("id").GetString()!, c => c.GetProperty("status").GetString());
+        Assert.Equal(CourseStatuses.Draft, estados["borrador"]);
+        Assert.Equal(CourseStatuses.Published, estados["vivo"]);
     }
 
     /// <summary>
