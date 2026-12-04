@@ -77,6 +77,17 @@ a.syn-author:hover .syn-author__name {
   background: var(--syn-color-state-brand-surface);
   flex-shrink: 0;
   overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+/* Sin foto, las iniciales con la regla de syn-avatar (InicialesDelAvatar). La tinta secundaria, la del rol de al lado:
+   la de marca (state-brand-text) daba 4,47:1 en silverGold, el tema de Blogs, sobre la superficie de la ficha. */
+.syn-author__initials {
+  color: var(--syn-color-text-secondary);
+  font-size: var(--syn-font-size-base);
+  font-weight: var(--syn-font-weight-semibold);
+  line-height: 1;
 }
 
 .syn-author__avatar img {
