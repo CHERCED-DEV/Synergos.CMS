@@ -2,8 +2,21 @@ using Synergos.CMS.Interfaces.Lecturas;
 
 namespace Synergos.CMS.Web.Services.Lecturas;
 
-/// <summary>Una tarjeta del listado: el nombre, el dato que va debajo, la imagen si la hay y las iniciales si no.</summary>
-public sealed record TarjetaDelListado(string Id, string Titulo, string? Subtitulo, string? Imagen, string Iniciales);
+/// <summary>
+/// Una tarjeta del listado: el nombre, el dato que va debajo, la imagen si la hay y las iniciales si no, y la página del
+/// elemento si la tiene (006, vuelta 3: una estadía).
+/// </summary>
+public sealed record TarjetaDelListado(string Id, string Titulo, string? Subtitulo, string? Imagen, string Iniciales, string? Url = null);
+
+/// <summary>Lo que pinta el parcial del listado: las tarjetas y lo que pone quien lo coloca (006, vuelta 3).</summary>
+public sealed record ListadoEnLaPagina(
+    IReadOnlyList<TarjetaDelListado> Tarjetas,
+    string? Titulo,
+    string? Subtitulo,
+    string? CtaLabel,
+    string? CtaUrl,
+    string? ItemParam,
+    string Clases);
 
 /// <summary>
 /// Lo que pinta el bloque «Listado del catálogo» (<c>elementCompCatalogList</c>, 003-salud-cita D-003-V2): la lectura
@@ -40,8 +53,30 @@ public static class ListadoDelCatalogoEnLaPagina
                     ? valor.Trim()
                     : null,
                 string.IsNullOrWhiteSpace(e.Imagen) ? null : e.Imagen,
-                Iniciales(e.Titulo)))
+                Iniciales(e.Titulo),
+                string.IsNullOrWhiteSpace(e.Url) ? null : e.Url))
             .ToList();
+    }
+
+    /// <summary>
+    /// El filtro que escribió el editor (006, vuelta 3): <c>campo=valor</c> o <c>campo=valor1,valor2</c>, con el campo de una
+    /// faceta de la lectura (<c>ciudad=Salento,Filandia</c>). Vacío, o sin la forma, no filtra: el listado sale entero.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> Filtros(string? escrito)
+    {
+        var texto = escrito?.Trim();
+        var igual = texto?.IndexOf('=', StringComparison.Ordinal) ?? -1;
+        if (string.IsNullOrEmpty(texto) || igual <= 0)
+        {
+            return new Dictionary<string, IReadOnlyList<string>>();
+        }
+        var campo = texto[..igual].Trim();
+        var valores = texto[(igual + 1)..]
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        return campo.Length == 0 || valores.Count == 0
+            ? new Dictionary<string, IReadOnlyList<string>>()
+            : new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal) { [campo] = valores };
     }
 
     /// <summary>
@@ -93,6 +128,7 @@ public static class ListadoDelCatalogoEnLaPagina
         string? vertical,
         string? atributo,
         int maximo,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? filtros = null,
         ILogger? log = null,
         CancellationToken cancellationToken = default)
     {
@@ -106,7 +142,7 @@ public static class ListadoDelCatalogoEnLaPagina
         {
             var consulta = new ConsultaDelCatalogo(
                 Texto: null,
-                Filtros: new Dictionary<string, IReadOnlyList<string>>(),
+                Filtros: filtros ?? new Dictionary<string, IReadOnlyList<string>>(),
                 Orden: null,
                 Pagina: 1,
                 PorPagina: Math.Clamp(maximo, 1, MaximoPermitido));
