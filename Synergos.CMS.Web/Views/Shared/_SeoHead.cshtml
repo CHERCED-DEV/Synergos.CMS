@@ -31,6 +31,7 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
 @inject Synergos.CMS.Interfaces.IBrandingProvider Branding
 @inject Synergos.CMS.Interfaces.IBrandThemeProvider ThemeProvider
+@inject Umbraco.Cms.Core.Models.PublishedContent.IPublishedValueFallback ValueFallback
 @{
 // El runtime compila las vistas SIN contexto nullable; ver Views/_ViewImports.cshtml.
 #nullable enable
@@ -87,8 +88,9 @@
     var ogType = PageString("ogType");
     if (string.IsNullOrWhiteSpace(ogType)) ogType = "website";
 
-    var metaRobots = PageString("metaRobots");
-    if (string.IsNullOrWhiteSpace(metaRobots)) metaRobots = "index,follow";
+    // «Ocultar de búsqueda» saca la página de los motores aunque metaRobots diga otra cosa (D-SEO-1).
+    var metaRobots = Synergos.CMS.Web.Services.OcultaDeLaBusqueda.Robots(
+        Synergos.CMS.Web.Services.OcultaDeLaBusqueda.Es(page, ValueFallback), PageString("metaRobots"));
 
     // D-016-Z2: la página no encontrada pinta la raíz de su sitio con la plantilla Error404; dice su propio título, no se
     // indexa y no declara canonical (no es la raíz).

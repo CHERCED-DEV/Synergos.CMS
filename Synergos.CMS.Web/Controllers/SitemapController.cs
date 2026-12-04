@@ -41,6 +41,7 @@ public sealed class SitemapController : ControllerBase
     private readonly IOptions<SearchSettings> _searchOptions;
     private readonly IOptions<OutputCacheSettings> _cacheOptions;
     private readonly IMemoryCache _cache;
+    private readonly IPublishedValueFallback _valueFallback;
 
     public SitemapController(
         IUmbracoContextAccessor umbracoContextAccessor,
@@ -49,7 +50,8 @@ public sealed class SitemapController : ControllerBase
         ILocalizationService localizationService,
         IOptions<SearchSettings> searchOptions,
         IOptions<OutputCacheSettings> cacheOptions,
-        IMemoryCache cache)
+        IMemoryCache cache,
+        IPublishedValueFallback valueFallback)
     {
         _umbracoContextAccessor = umbracoContextAccessor;
         _umbracoContextFactory = umbracoContextFactory;
@@ -58,6 +60,7 @@ public sealed class SitemapController : ControllerBase
         _searchOptions = searchOptions;
         _cacheOptions = cacheOptions;
         _cache = cache;
+        _valueFallback = valueFallback;
     }
 
     [HttpGet]
@@ -125,10 +128,10 @@ public sealed class SitemapController : ControllerBase
 
             foreach (var root in ctx.Content.GetAtRoot())
             {
-                EmitNode(writer, root, excluded, hostBase);
+                EmitNode(writer, root, excluded, hostBase, _valueFallback);
                 foreach (var descendant in root.Descendants())
                 {
-                    EmitNode(writer, descendant, excluded, hostBase);
+                    EmitNode(writer, descendant, excluded, hostBase, _valueFallback);
                 }
             }
 
@@ -145,13 +148,21 @@ public sealed class SitemapController : ControllerBase
     /// </summary>
     public static bool EsPagina(int? templateId) => templateId is > 0;
 
+    /// <summary>
+    /// Si el nodo entra al sitemap: una página (<see cref="EsPagina"/>) que no lleva «Ocultar de búsqueda» (D-SEO-1).
+    /// La marca saca de TODA búsqueda, y el sitemap es la lista que se le da a los motores.
+    /// </summary>
+    public static bool Entra(IPublishedContent node, IPublishedValueFallback fallback)
+        => EsPagina(node.TemplateId) && !Synergos.CMS.Web.Services.OcultaDeLaBusqueda.Es(node, fallback);
+
     private static void EmitNode(
         XmlWriter writer,
         IPublishedContent node,
         HashSet<string> excluded,
-        string hostBase)
+        string hostBase,
+        IPublishedValueFallback fallback)
     {
-        if (excluded.Contains(node.ContentType.Alias) || !EsPagina(node.TemplateId))
+        if (excluded.Contains(node.ContentType.Alias) || !Entra(node, fallback))
         {
             return;
         }
