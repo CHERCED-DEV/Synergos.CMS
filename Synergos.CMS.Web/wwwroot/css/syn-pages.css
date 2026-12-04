@@ -1722,6 +1722,13 @@ html:has(.syn-launcher) { overflow-x: clip; }
   text-decoration: underline;
 }
 
+/* El precio de la tarjeta, si la lectura lo trae, con el rótulo que ella elige (006 vuelta 4: el «desde» de una estadía). */
+.syn-catalog-list__price {
+  margin: 0;
+  color: var(--syn-color-text-primary);
+  font-weight: var(--syn-font-weight-semibold);
+}
+
 /* ============================================================
    Ficha de la estadía (elementCompStayDetail, 006-viajes-hoteles D-006-H1)
    ============================================================
@@ -1809,6 +1816,14 @@ html:has(.syn-launcher) { overflow-x: clip; }
 .syn-stay-detail__facts {
   gap: var(--syn-space-4);
   padding: var(--syn-space-lg);
+}
+
+/* El «desde» de la estadía, el mismo de su tarjeta (006 vuelta 4). */
+.syn-stay-detail__price {
+  margin: 0;
+  color: var(--syn-color-text-primary);
+  font-size: var(--syn-font-size-lg);
+  font-weight: var(--syn-font-weight-semibold);
 }
 
 .syn-stay-detail__address {

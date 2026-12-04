@@ -25,7 +25,16 @@ public static class LecturasDeLosVerticales
 }
 
 /// <summary>Un importe con su moneda y como se lee en el sitio (es-CO).</summary>
-public sealed record Precio(decimal Monto, string Moneda, string Texto);
+/// <param name="Rotulo">
+/// Cómo se lee en una tarjeta, SÓLO si el vertical lo dice (006, vuelta 4: «Desde $ 198.000 por noche»): el listado lo
+/// pinta en vez de <see cref="Texto"/>. Es SUMANDO: un vertical que no lo trae no cambia, y en el JSON no aparece.
+/// </param>
+public sealed record Precio(
+    decimal Monto,
+    string Moneda,
+    string Texto,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Rotulo = null);
 
 /// <summary>El promedio de las calificaciones y cuántas lo forman.</summary>
 public sealed record Calificacion(double Promedio, int Cantidad);

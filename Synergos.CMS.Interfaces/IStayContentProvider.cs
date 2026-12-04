@@ -30,6 +30,8 @@ public sealed record StayReviewSummary(
 /// <c>stayListing</c> es una página; la muestra sembrada no la trae.
 /// <see cref="ReservationPageUrl"/> es la página de «Mi reserva» que la estadía declara (D-006-H3): adónde lleva el
 /// correo de su reserva. Sin ella, el correo va a <see cref="Url"/>.
+/// <see cref="TreeOrder"/> es su lugar en el árbol del CMS, recorrido como lo ve el backoffice (D-006-P4b): el orden que
+/// le dio el editor. La muestra sembrada no lo trae.
 /// </summary>
 public sealed record StayDetail(
     string StayId,
@@ -45,7 +47,8 @@ public sealed record StayDetail(
     StayReviewSummary Reviews,
     IReadOnlyList<string> RoomTypeCodes,
     string? Url = null,
-    string? ReservationPageUrl = null);
+    string? ReservationPageUrl = null,
+    int? TreeOrder = null);
 
 /// <summary>
 /// Contenido rico de estadías del dominio Booking (OLA 2 — doc 21 §2.2):

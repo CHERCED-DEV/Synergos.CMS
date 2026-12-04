@@ -50,9 +50,14 @@
                 </ul>
             }
         </div>
-        @if (ficha.Datos.Count > 0 || !string.IsNullOrWhiteSpace(ficha.Direccion) || hasCta)
+        @if (ficha.Datos.Count > 0 || !string.IsNullOrWhiteSpace(ficha.Direccion) || !string.IsNullOrWhiteSpace(ficha.Desde) || hasCta)
         {
             <aside class="syn-card syn-card--outlined syn-stay-detail__facts">
+                @* El «desde» de la estadía, el mismo de su tarjeta (006, vuelta 4): sin él, el recuadro sale como antes. *@
+                @if (!string.IsNullOrWhiteSpace(ficha.Desde))
+                {
+                    <p class="syn-stay-detail__price">@ficha.Desde</p>
+                }
                 @if (!string.IsNullOrWhiteSpace(ficha.Direccion))
                 {
                     <p class="syn-stay-detail__address">@ficha.Direccion</p>

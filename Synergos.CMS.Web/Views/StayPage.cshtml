@@ -1,7 +1,8 @@
 @*
     La página de una estadía del catálogo (006, vuelta 3, D1 = A): la pinta StayListingController para el nodo stayListing,
     que no tiene plantilla. Se compone con lo que ya existe:
-    - la ficha de la estadía (_FichaDeLaEstadia, la del bloque de D-006-H1), LEÍDA por el proveedor;
+    - la ficha de la estadía (_FichaDeLaEstadia, la del bloque de D-006-H1), LEÍDA por el proveedor, con su «desde»
+      (vuelta 4), el mismo de su tarjeta;
     - el asistente con SU estadía —sólo sus habitaciones, «Mi reserva» y el correo—, sólo si tiene habitaciones;
     - «Otras estadías en <ciudad>», con el listado de la lectura genérica filtrado por su ciudad;
     - los datos estructurados (schema.org/LodgingBusiness) sólo con lo que la estadía dice de sí.
@@ -21,7 +22,10 @@
         Model.Value<string>("staySlug")?.Trim().ToLowerInvariant(),
         Log,
         Context.RequestAborted);
-    var ficha = estadia == null ? null : FichaDeLaEstadiaEnLaPagina.Ficha(estadia);
+    var ficha = estadia == null ? null : FichaDeLaEstadiaEnLaPagina.Ficha(estadia) with
+    {
+        Desde = await FichaDeLaEstadiaEnLaPagina.DesdeAsync(Lecturas, estadia.StayId, Log, Context.RequestAborted),
+    };
     var conReserva = estadia != null && estadia.RoomTypeCodes.Count > 0;
     var otras = new List<TarjetaDelListado>();
     if (estadia != null && !string.IsNullOrWhiteSpace(estadia.City))

@@ -9,9 +9,11 @@ namespace Synergos.CMS.Application.Services.Impl;
 /// estadías del catálogo, las mismas que la app muestra cuando una oferta de la búsqueda cae en ellas.
 /// </summary>
 /// <remarks>
-/// <para><b>Sin precio, a propósito.</b> Lo que cuesta una estadía depende de las fechas y lo dicen Booking y Pricing
-/// en la búsqueda; un «desde» escrito aquí sería un precio que nadie ofrece. Lo que se lista es el ALOJAMIENTO, no la
-/// oferta: la búsqueda da una fila por habitación y tarifa.</para>
+/// <para><b>El precio es el «desde» del motor, no uno escrito aquí</b> (006, vuelta 4, D-006-P4). Lo que cuesta una
+/// estadía depende de las fechas y lo dice el motor que cobra; un precio escrito en el contenido sería uno que nadie
+/// ofrece. Con <see cref="PrecioDesdeDeLasEstadias"/>, cada estadía lleva lo más barato que el motor cotiza en la noche de
+/// referencia; sin él, o sin «desde», va sin precio. Lo que se lista sigue siendo el ALOJAMIENTO, no la oferta: la
+/// búsqueda da una fila por habitación y tarifa.</para>
 ///
 /// <para>La calificación viaja sólo si sale de opiniones.</para>
 /// </remarks>
@@ -23,19 +25,46 @@ public static class CatalogoDeEstadias
     /// <summary>El campo de la faceta de destino (el de <c>?filtro.ciudad=</c>).</summary>
     public const string CampoCiudad = "ciudad";
 
-    /// <summary>Las estadías como lectura genérica, sobre la fuente que lee la app.</summary>
-    public static ILecturaDelCatalogo Lectura(ICatalogSource<StayDetail> fuente, CatalogSettings ajustes)
+    /// <summary>El rótulo del «desde» si el diccionario no dice otro: <c>{0}</c> es el precio como se lee.</summary>
+    public const string RotuloPorDefecto = "Desde {0} por noche";
+
+    private static readonly System.Text.CompositeFormat PlantillaPorDefecto = System.Text.CompositeFormat.Parse(RotuloPorDefecto);
+
+    /// <summary><see cref="RotuloPorDefecto"/> con <paramref name="texto"/> puesto («Desde $ 198.000 por noche»).</summary>
+    public static string RotuloDe(string texto)
+        => string.Format(System.Globalization.CultureInfo.InvariantCulture, PlantillaPorDefecto, texto);
+
+    /// <summary>
+    /// Las estadías como lectura genérica, sobre la fuente que lee la app. Con <paramref name="desde"/>, cada estadía lleva
+    /// su «desde» con el rótulo de <paramref name="rotulo"/> (o <see cref="RotuloPorDefecto"/>).
+    /// </summary>
+    public static ILecturaDelCatalogo Lectura(
+        ICatalogSource<StayDetail> fuente,
+        CatalogSettings ajustes,
+        PrecioDesdeDeLasEstadias? desde = null,
+        Func<string, string>? rotulo = null)
     {
         ArgumentNullException.ThrowIfNull(ajustes);
-        return new LecturaDelCatalogo<StayDetail>(
+        var lectura = new LecturaDelCatalogo<StayDetail>(
             Vertical,
             fuente,
             new InMemoryCatalogIndex<StayDetail>(Descriptor, ajustes),
             Proyeccion,
             ajustes.MaxTake);
+        return desde is null
+            ? lectura
+            : new LecturaDeEstadiasConPrecio(
+                lectura,
+                fuente,
+                desde,
+                rotulo ?? RotuloDe);
     }
 
-    /// <summary>Se busca por nombre, ciudad y región, se refina por destino y se ordena por nombre.</summary>
+    /// <summary>
+    /// Se busca por nombre, ciudad y región y se refina por destino. Se ordena como el editor ordena el árbol del CMS
+    /// (D-006-P4b), con el nombre de desempate: así el orden lo decide quien compone, no la pieza. Lo que no tiene lugar en
+    /// el árbol (la muestra sembrada) va después, por nombre.
+    /// </summary>
     internal static CatalogDescriptor<StayDetail> Descriptor { get; } = new(
         idOf: s => s.StayId,
         searchFields: new[]
@@ -44,7 +73,9 @@ public static class CatalogoDeEstadias
             new CatalogSearchField<StayDetail>(3, s => s.City),
             new CatalogSearchField<StayDetail>(2, s => s.Region),
         },
-        defaultOrder: estadias => estadias.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
+        defaultOrder: estadias => estadias
+            .OrderBy(s => s.TreeOrder ?? int.MaxValue)
+            .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase),
         filters: new CatalogFilter<StayDetail>[]
         {
             new CatalogTermFilter<StayDetail>(CampoCiudad, "Destino", s => new[] { s.City }),
