@@ -23,7 +23,8 @@ namespace Synergos.Bff.Pasos.Http;
 public sealed class PuertosHttp : CapabilityClients,
     IPricingPort, IOfertaPort, IInventoryPort, IPaymentsPort, INotificationsPort, IBookingPort,
     IConsentPort, ICartPort, IOrdersPort, IFulfillmentPort, IWorkflowPort, IAuditPort, ISigningPort, IDocumentsPort, IAvisosProgramados,
-    IDeshacerExistencias, IDeshacerCobros, IDeshacerAgenda, IDeshacerPedidos, IDeshacerPermisos, IDeshacerDocumentos
+    IDeshacerExistencias, IDeshacerCobros, IDeshacerAgenda, IDeshacerPedidos, IDeshacerPermisos, IDeshacerDocumentos,
+    IReservasDeLaAgenda
 {
     public const string Pricing = "pricing";
     public const string Inventory = "inventory";
@@ -262,6 +263,14 @@ public sealed class PuertosHttp : CapabilityClients,
         => Get<FranjasDto>(Booking,
             $"v1/resources/{Uri.EscapeDataString(recurso)}/slots?from={Uri.EscapeDataString(desde.ToString("O", CultureInfo.InvariantCulture))}"
             + $"&to={Uri.EscapeDataString(hasta.ToString("O", CultureInfo.InvariantCulture))}", ct);
+
+    /// <summary>Las reservas de un recurso, por páginas (D-011-R3, la agenda del día del personal).</summary>
+    async Task<Result<PaginaDeLaAgenda>> IReservasDeLaAgenda.ReservasDelRecursoAsync(string recurso, int offset, int limite, CancellationToken ct)
+        => (await Get<PaginaDeReservasDto>(Booking,
+                $"v1/reservations?resourceId={Uri.EscapeDataString(recurso)}&offset={offset.ToString(CultureInfo.InvariantCulture)}"
+                + $"&limit={limite.ToString(CultureInfo.InvariantCulture)}", ct))
+            .Map(p => new PaginaDeLaAgenda(
+                p.Items.Select(r => new ReservaDeLaAgenda(r.Id, r.Start, r.End, r.Status, r.ForKind, r.ForId)).ToList(), p.HasMore));
 
     public Task<Result<ReservaDto>> ConfirmarApartadoAsync(string apartado, IdempotencyKey llave, CancellationToken ct)
         => Post<ReservaDto>(Booking, $"v1/holds/{apartado}/confirm", null, llave, ct);
@@ -657,6 +666,12 @@ public sealed record ApartadoDeAgendaDto(string Id, DateTimeOffset ExpiresAt);
 public sealed record FranjaDto(DateTimeOffset Start, DateTimeOffset End, int Free);
 public sealed record FranjasDto(IReadOnlyList<FranjaDto> Items);
 public sealed record ReservaDto(string Id);
+
+/// <summary>Una reserva de <c>GET v1/reservations</c>, con lo que lee la agenda del día.</summary>
+public sealed record ReservaDeAgendaDto(string Id, DateTimeOffset Start, DateTimeOffset End, string Status, string ForKind, string ForId);
+
+/// <summary>Una página de <c>GET v1/reservations</c>.</summary>
+public sealed record PaginaDeReservasDto(IReadOnlyList<ReservaDeAgendaDto> Items, bool HasMore);
 public sealed record PermisoDto(string Id);
 public sealed record AsientoDto(string Id);
 public sealed record SelloDto(string Seal, string KeyId);

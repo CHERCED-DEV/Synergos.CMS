@@ -109,6 +109,101 @@
       }
     },
     {
+      "nombre": "agenda",
+      "tipo": "funcionalidad",
+      "record": "AgendaProps",
+      "diccionario": [
+        "Booking.Agenda"
+      ],
+      "claves": [
+        "Booking.Agenda.Bookings",
+        "Booking.Agenda.CancelledBooking",
+        "Booking.Agenda.CancelledCount",
+        "Booking.Agenda.Customer",
+        "Booking.Agenda.Defaults.Heading",
+        "Booking.Agenda.Empty",
+        "Booking.Agenda.Error",
+        "Booking.Agenda.Live",
+        "Booking.Agenda.Loading",
+        "Booking.Agenda.NewBooking",
+        "Booking.Agenda.Next",
+        "Booking.Agenda.NoName",
+        "Booking.Agenda.Occupancy",
+        "Booking.Agenda.OnlyStaff",
+        "Booking.Agenda.Previous",
+        "Booking.Agenda.Reconnecting",
+        "Booking.Agenda.Service",
+        "Booking.Agenda.SignIn",
+        "Booking.Agenda.States.Cancelled",
+        "Booking.Agenda.States.Confirmed",
+        "Booking.Agenda.Status",
+        "Booking.Agenda.Time",
+        "Booking.Agenda.Today",
+        "Booking.Agenda.Unavailable"
+      ],
+      "campos": [
+        {
+          "nombre": "heading",
+          "tipo": "string",
+          "opcional": true,
+          "origen": "contenido"
+        },
+        {
+          "nombre": "subheading",
+          "tipo": "string",
+          "opcional": true,
+          "origen": "contenido"
+        },
+        {
+          "nombre": "servicios",
+          "tipo": "ServicioReservable[]",
+          "opcional": true,
+          "origen": "contenido"
+        },
+        {
+          "nombre": "camino",
+          "tipo": "string",
+          "opcional": false,
+          "origen": "negocio"
+        },
+        {
+          "nombre": "zona",
+          "tipo": "string",
+          "opcional": false,
+          "origen": "negocio"
+        },
+        {
+          "nombre": "acceso",
+          "tipo": "string",
+          "opcional": false,
+          "origen": "sesion"
+        }
+      ],
+      "ejemplo": {
+        "culture": "es-CO",
+        "heading": "Agenda del día",
+        "subheading": "Las reservas de hoy, al día",
+        "servicios": [
+          {
+            "id": "51e3c7f8-96f8-4458-a650-5adec6126174",
+            "nombre": "Masaje terapéutico · 60 min",
+            "duracionMinutos": 60,
+            "dias": [
+              "Monday",
+              "Wednesday",
+              "Friday"
+            ],
+            "abre": "08:00",
+            "cierra": "18:00",
+            "plazoCancelacionHoras": 24
+          }
+        ],
+        "camino": "no-disponible",
+        "zona": "America/Bogota",
+        "acceso": "sin-sesion"
+      }
+    },
+    {
       "nombre": "alquiler",
       "tipo": "funcionalidad",
       "record": "AlquilerProps",

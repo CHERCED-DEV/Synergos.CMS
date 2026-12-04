@@ -81,7 +81,8 @@ public sealed class FachadaDeFlujo<TSaga> where TSaga : class, ISaga<TSaga>
         _reglas = reglas ?? throw new ArgumentNullException(nameof(reglas));
         _esDelFlujo = esDelFlujo ?? (_ => true);
         _clave = definicion.Clave;
-        _abre = definicion.Fases[0].Nombre;
+        // Un flujo del personal sólo con lecturas (NB-13) no tiene fase que abra: no abre sagas.
+        _abre = definicion.Fases.Count > 0 ? definicion.Fases[0].Nombre : string.Empty;
         _delPersonal = definicion.EsDePersonal;
     }
 
