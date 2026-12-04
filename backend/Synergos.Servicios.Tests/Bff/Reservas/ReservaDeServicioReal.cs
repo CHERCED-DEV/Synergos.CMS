@@ -200,6 +200,16 @@ internal sealed class ReservaDeServicioReal : IDisposable
         return Enviar(peticion);
     }
 
+    /// <summary>
+    /// La agenda del día del personal (D-011-R3): la lectura <c>detalle</c> de <c>reservas.agenda</c>, sin sujeto en el cuerpo.
+    /// El rol lo comprueba la puerta del CMS antes de llegar aquí.
+    /// </summary>
+    public Task<(HttpStatusCode Estado, JsonElement Cuerpo)> Agenda(DateTimeOffset desde, DateTimeOffset hasta, string servicio = Servicio)
+        => Enviar(new HttpRequestMessage(HttpMethod.Post, "v1/flujos/reservas.agenda/detalle")
+        {
+            Content = JsonContent.Create(new { servicio = new { kind = "reservas.servicio", id = servicio }, desde, hasta }),
+        });
+
     /// <summary>Las cancelaciones del cliente, como «listar» de la puerta.</summary>
     public Task<(HttpStatusCode Estado, JsonElement Cuerpo)> ListarCancelaciones(string cliente = "u-1")
     {

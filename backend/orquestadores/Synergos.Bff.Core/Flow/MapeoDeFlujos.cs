@@ -114,6 +114,14 @@ public static class MapeoDeFlujos
         var clave = def.Clave;
         var nombre = Pascal(clave);
         var origen = f.Vocabulario.Origin;
+
+        // Un flujo del personal sólo con lecturas (NB-13): sin sagas, sólo sus lecturas, que la puerta marca del personal.
+        if (def.Fases.Count == 0)
+        {
+            foreach (var lectura in def.LecturasDeclaradas.Values) MapLectura(app, f, nombre, lectura);
+            return;
+        }
+
         var abre = def.Fases[0].Nombre;
         var personal = def.EsDePersonal;
         var datos = EsquemaDeDatos(f);

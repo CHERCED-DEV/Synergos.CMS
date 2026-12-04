@@ -1,0 +1,16 @@
+@*
+    SynHost renderer — <synergos-agenda>. La agenda del día de las reservas, para el personal del negocio
+    (011-booking-reserva, D-011-R3).
+
+    Host tonto (ADR 0135): el resolver arma AgendaProps con lo que escribe el editor, los servicios reservables del sitio,
+    el camino de la reserva y si quien mira es del personal. La guarda vive en el código: la página es pública.
+*@
+@using Synergos.CMS.Web.Services.SynHost
+@model Umbraco.Cms.Core.Models.PublishedContent.IPublishedElement
+@inject IResolutorSynHost<Synergos.CMS.Interfaces.SynHost.AgendaProps> Resolutor
+@inject Synergos.CMS.Interfaces.ISynHostEmitter Emitter
+@{
+    var resuelto = Resolutor.Resolver(Model);
+    var result = await Emitter.EmitAsync(SolicitudSynHost.Para(resuelto, null, System.Globalization.CultureInfo.CurrentUICulture));
+}
+@await Html.PartialAsync("SynHost/_Wrapper", (Model, result.ScriptHtml, result.ElementHtml))

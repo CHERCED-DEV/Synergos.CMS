@@ -189,6 +189,23 @@ public sealed class HttpTravelCartEngineTests
         Assert.Equal(3, apartado.Items.Count);
     }
 
+    [Fact] // D-006-T: cada ítem con la marca de su tarifa: la habitación por noche, el auto por día; el vuelo, sin marca
+    public async Task Aparta_cada_item_con_la_marca_de_su_tarifa()
+    {
+        var (motor, orq) = Nuevo();
+
+        await motor.HoldAllAsync(Carrito, Viajero, "trip_abc123", CancellationToken.None);
+
+        using var json = System.Text.Json.JsonDocument.Parse(orq.Ultima("/v1/trips").Body!);
+        var marcas = json.RootElement.GetProperty("items").EnumerateArray().ToDictionary(
+            i => i.GetProperty("productRef").GetString()!,
+            i => (PorNoche: i.GetProperty("porNoche").ValueKind == System.Text.Json.JsonValueKind.True,
+                  PorDia: i.GetProperty("porDia").ValueKind == System.Text.Json.JsonValueKind.True));
+        Assert.Equal((true, false), marcas["DBL/FLEX"]);
+        Assert.Equal((false, true), marcas["ECAR"]);
+        Assert.Equal((false, false), marcas["AV-8020/Y"]);
+    }
+
     /// <summary>El correo del viajero NO cruza: cruza un seudónimo estable.</summary>
     /// <remarks>
     /// Mandarlo en crudo lo dejaría escrito en el disco de otro servicio. Lo destapó la

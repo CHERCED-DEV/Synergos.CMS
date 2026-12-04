@@ -80,12 +80,17 @@ public sealed class HttpTravelCartEngine : ITravelCartEngine
                 // Lo que hace de este carrito un carrito y no un paquete: si un ítem no se puede
                 // confirmar tras cobrar, se conserva el resto y se marca el caído.
                 partialConfirm = true,
+                // La marca de cobro de cada ítem, con el sujeto de precio que publica el manifiesto (D-006-T): la habitación
+                // por noche y el auto por día. El vuelo va sin marca: el carrito no trae sus tramos ni sus pasajeros, y
+                // cobrarlo por un tramo y un adulto sería cobrar otra cosa; sin precio, el orquestador lo rechaza.
                 items = items.Select(i => new
                 {
                     productRef = i.OfferId,
                     productLabel = i.Label,
                     start = i.Start,
                     end = i.End,
+                    porNoche = i.Product == TravelProductType.Hotel ? true : (bool?)null,
+                    porDia = i.Product == TravelProductType.Car ? true : (bool?)null,
                 }).ToList(),
             }),
         };

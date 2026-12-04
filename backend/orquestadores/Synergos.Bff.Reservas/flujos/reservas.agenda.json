@@ -1,0 +1,24 @@
+{
+  "clave": "reservas.agenda",
+  "acceso": "personal",
+  "entrada": ["personal"],
+  "tipos": {
+    "personal": { "de": "sujeto" },
+    "servicio": { "tipo": "ref", "kind": "reservas.servicio" },
+    "desde": "instante",
+    "hasta": "instante"
+  },
+  "lecturas": {
+    "detalle": { "entrada": ["servicio", "desde", "hasta"], "pasos": ["hallar", "reservas"], "salida": ["reservas"] }
+  },
+  "fases": {},
+  "pasos": {
+    "hallar": {
+      "tipo": "booking.hallar",
+      "lee": ["servicio"],
+      "escribe": ["recursoId"],
+      "motivo": "el servicio no tiene agenda"
+    },
+    "reservas": { "tipo": "booking.reservas", "lee": ["recursoId", "desde", "hasta"], "escribe": ["reservas"] }
+  }
+}
