@@ -1,0 +1,80 @@
+@*
+    La página de una estadía del catálogo (006, vuelta 3, D1 = A): la pinta StayListingController para el nodo stayListing,
+    que no tiene plantilla. Se compone con lo que ya existe:
+    - la ficha de la estadía (_FichaDeLaEstadia, la del bloque de D-006-H1), LEÍDA por el proveedor;
+    - el asistente con SU estadía —sólo sus habitaciones, «Mi reserva» y el correo—, sólo si tiene habitaciones;
+    - «Otras estadías en <ciudad>», con el listado de la lectura genérica filtrado por su ciudad;
+    - los datos estructurados (schema.org/LodgingBusiness) sólo con lo que la estadía dice de sí.
+*@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
+@using Synergos.CMS.Application.Services.Impl
+@using Synergos.CMS.Interfaces
+@using Synergos.CMS.Interfaces.Lecturas
+@using Synergos.CMS.Web.Services.Lecturas
+@inject IStayContentProvider Estadias
+@inject IEnumerable<ILecturaDelCatalogo> Lecturas
+@inject Microsoft.Extensions.Logging.ILogger<FichaDeLaEstadia> Log
+@{
+    Layout = "_Layout";
+    var estadia = await FichaDeLaEstadiaEnLaPagina.EstadiaAsync(
+        Estadias,
+        Model.Value<string>("staySlug")?.Trim().ToLowerInvariant(),
+        Log,
+        Context.RequestAborted);
+    var ficha = estadia == null ? null : FichaDeLaEstadiaEnLaPagina.Ficha(estadia);
+    var conReserva = estadia != null && estadia.RoomTypeCodes.Count > 0;
+    var otras = new List<TarjetaDelListado>();
+    if (estadia != null && !string.IsNullOrWhiteSpace(estadia.City))
+    {
+        var deLaCiudad = await ListadoDelCatalogoEnLaPagina.LeerAsync(
+            Lecturas,
+            CatalogoDeEstadias.Vertical,
+            "region",
+            ListadoDelCatalogoEnLaPagina.MaximoPorDefecto,
+            new Dictionary<string, IReadOnlyList<string>> { [CatalogoDeEstadias.CampoCiudad] = new[] { estadia.City } },
+            Log,
+            Context.RequestAborted);
+        otras.AddRange(deLaCiudad.Where(t => !string.Equals(t.Id, estadia.StayId, StringComparison.OrdinalIgnoreCase)));
+    }
+    var origen = Context.Request.Scheme + "://" + Context.Request.Host;
+}
+<article class="syn-page syn-page-standard syn-stay-page">
+    <header class="syn-page__header">
+        @if (ficha != null && !string.IsNullOrWhiteSpace(ficha.Lugar))
+        {
+            <span class="syn-page__eyebrow">@ficha.Lugar</span>
+        }
+        <h1 class="syn-page__title">@(ficha?.Nombre ?? Model.Name)</h1>
+    </header>
+    <div class="syn-page__body">
+        @if (ficha != null)
+        {
+            @await Html.PartialAsync("Elements/Comp/_FichaDeLaEstadia", new FichaEnLaPagina(ficha, null, null, null, null, "syn-stay-detail"))
+        }
+        @if (conReserva)
+        {
+            <section class="syn-stay-page__reserva" aria-labelledby="syn-stay-page-reserva">
+                <h2 id="syn-stay-page-reserva" class="syn-stay-detail__title">@Umbraco.GetDictionaryValueOrDefault("Stay.Page.Book", "Reserva tu estadía")</h2>
+                <synergos-flujo flujo="viajes.reserva" style="display:contents">
+                    @await Html.PartialAsync("SynHost/BookingWizard", (Umbraco.Cms.Core.Models.PublishedContent.IPublishedElement)Model)
+                </synergos-flujo>
+            </section>
+        }
+        else if (ficha != null)
+        {
+            <p class="syn-paragraph syn-stay-page__sin-reserva">@Umbraco.GetDictionaryValueOrDefault("Stay.Page.NoOnlineBooking", "Esta estadía no tiene reserva en línea por ahora.")</p>
+        }
+        @if (otras.Count > 0)
+        {
+            @await Html.PartialAsync("Elements/Comp/_ListadoDelCatalogo", new ListadoEnLaPagina(
+                otras,
+                string.Format(System.Globalization.CultureInfo.CurrentCulture, Umbraco.GetDictionaryValueOrDefault("Stay.Page.Others", "Otras estadías en {0}"), estadia!.City),
+                null, null, null, null,
+                "syn-catalog-list syn-stay-page__otras"))
+        }
+    </div>
+    @if (estadia != null)
+    {
+        <script type="application/ld+json">@Html.Raw(FichaDeLaEstadiaEnLaPagina.DatosEstructurados(estadia, origen, Model.Url()))</script>
+    }
+</article>

@@ -78,7 +78,10 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
 
             if (result.Value is not null)
             {
-                stays.Add(result.Value);
+                // Cada stayListing es una página (StayListingController, 006 vuelta 3): su URL viaja con la estadía para que
+                // la lectura genérica la ofrezca (D2 = A) y una tarjeta lleve a ella.
+                var url = node.Url();
+                stays.Add(string.IsNullOrWhiteSpace(url) || url == "#" ? result.Value : result.Value with { Url = url });
             }
         }
 

@@ -26,6 +26,8 @@ public sealed record StayReviewSummary(
 /// <see cref="RoomTypeCodes"/> liga la estadía con las ofertas del search de
 /// hotel (<see cref="RoomOffer.RoomTypeCode"/>) para que cada oferta herede
 /// las coordenadas de su propiedad en el mapa.
+/// <see cref="Url"/> es la página de la estadía en el sitio (006, vuelta 3): la pone la fuente del CMS, donde cada
+/// <c>stayListing</c> es una página; la muestra sembrada no la trae.
 /// </summary>
 public sealed record StayDetail(
     string StayId,
@@ -39,7 +41,8 @@ public sealed record StayDetail(
     IReadOnlyList<StaySpec> Specs,
     StayGeo Geo,
     StayReviewSummary Reviews,
-    IReadOnlyList<string> RoomTypeCodes);
+    IReadOnlyList<string> RoomTypeCodes,
+    string? Url = null);
 
 /// <summary>
 /// Contenido rico de estadías del dominio Booking (OLA 2 — doc 21 §2.2):

@@ -75,7 +75,8 @@ public static class CatalogoDeEstadias
             PrecioAntes: null,
             Calificacion: s.Reviews is { Count: > 0 } opiniones ? new Calificacion(opiniones.Average, opiniones.Count) : null,
             Disponibles: null,
-            Atributos: atributos);
+            Atributos: atributos,
+            Url: string.IsNullOrWhiteSpace(s.Url) ? null : s.Url);
     }
 
     private static void Poner(Dictionary<string, string> atributos, string clave, string? valor)
