@@ -120,10 +120,22 @@ public sealed partial class SeamComposer
         // encima, sembrar le preguntaría al catálogo, que espera a que termine la siembra.
         // Y una lección sólo sale si algún curso del catálogo la referencia (D-VERT-2.4b): cuando el texto de un curso cambia,
         // la lección vieja queda en el stream sin curso, con su texto viejo y un autor que el catálogo ya no conoce.
-        services.AddSingleton<IContentStream>(sp => new LeccionesConSuCurso(
-            new AutoresDeLasLecciones(
-                sp.GetRequiredService<StreamSinRetirados>(),
-                () => sp.GetRequiredService<ICourseCatalogProvider>()),
+        // Y «Para ti» con un solo orden por fecha y nunca más de 3 lecciones seguidas mientras queden artículos, paginado
+        // con un cursor que lleva el instante de la primera página (D-016-F1, B1). Lee el feed entero hasta su techo, por
+        // encima de las lecciones sin curso (que no cuentan) y por debajo de los nombres de los instructores: así sólo se
+        // nombran las de la página, no las 34 que lee para ordenar.
+        services.AddOptions<FeedEquilibradoSettings>()
+            .Bind(builder.Config.GetSection(FeedEquilibradoSettings.Seccion));
+        services.AddSingleton<IContentStream>(sp => new AutoresDeLasLecciones(
+            new FeedEquilibrado(
+                new LeccionesConSuCurso(
+                    sp.GetRequiredService<StreamSinRetirados>(),
+                    () => sp.GetRequiredService<ICourseCatalogProvider>()),
+                sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<IOptions<FeedEquilibradoSettings>>().Value.Techo,
+                techo => sp.GetRequiredService<ILogger<FeedEquilibrado>>().LogWarning(
+                    "«Para ti» pasa del techo de {Techo} publicaciones: las que el almacén sembró antes quedan fuera del feed.",
+                    techo)),
             () => sp.GetRequiredService<ICourseCatalogProvider>()));
         // Y con el contenido del CMS, quien firma los artículos tiene perfil en la red (012-blogs-social, vuelta de valor).
         services.AddSingleton<ISocialProfileProjection>(sp =>
