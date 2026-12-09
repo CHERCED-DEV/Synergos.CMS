@@ -3,6 +3,8 @@
     que no tiene plantilla. Se compone con lo que ya existe:
     - la ficha de la estadía (_FichaDeLaEstadia, la del bloque de D-006-H1), LEÍDA por el proveedor, con su «desde»
       (vuelta 4), el mismo de su tarjeta;
+    - «Habitaciones» (vuelta 5, D-006-P5): el listado de la lectura habitaciones filtrado a la estadía, cada una con su
+      página, su «desde» y «Reservar esta habitación» (el asistente de abajo con ?habitacion=), sólo si tiene alguna;
     - el asistente con SU estadía —sólo sus habitaciones, «Mi reserva» y el correo—, sólo si tiene habitaciones;
     - «Otras estadías en <ciudad>», con el listado de la lectura genérica filtrado por su ciudad;
     - los datos estructurados (schema.org/LodgingBusiness) sólo con lo que la estadía dice de sí.
@@ -14,6 +16,7 @@
 @using Synergos.CMS.Web.Services.Lecturas
 @inject IStayContentProvider Estadias
 @inject IEnumerable<ILecturaDelCatalogo> Lecturas
+@inject ICatalogSource<StayRoomDetail> Habitaciones
 @inject Microsoft.Extensions.Logging.ILogger<FichaDeLaEstadia> Log
 @{
     Layout = "_Layout";
@@ -27,6 +30,9 @@
         Desde = await FichaDeLaEstadiaEnLaPagina.DesdeAsync(Lecturas, estadia.StayId, Log, Context.RequestAborted),
     };
     var conReserva = estadia != null && estadia.RoomTypeCodes.Count > 0;
+    var habitaciones = conReserva
+        ? await HabitacionEnLaPagina.DeLaEstadiaAsync(Lecturas, Habitaciones, estadia!.StayId, Log, Context.RequestAborted)
+        : new List<TarjetaDelListado>();
     var otras = new List<TarjetaDelListado>();
     if (estadia != null && !string.IsNullOrWhiteSpace(estadia.City))
     {
@@ -54,6 +60,17 @@
         @if (ficha != null)
         {
             @await Html.PartialAsync("Elements/Comp/_FichaDeLaEstadia", new FichaEnLaPagina(ficha, null, null, null, null, "syn-stay-detail"))
+        }
+        @if (habitaciones.Count > 0)
+        {
+            @await Html.PartialAsync("Elements/Comp/_ListadoDelCatalogo", new ListadoEnLaPagina(
+                habitaciones,
+                Umbraco.GetDictionaryValueOrDefault("Stay.Page.Rooms", "Habitaciones"),
+                null,
+                Umbraco.GetDictionaryValueOrDefault("Stay.Room.Book", "Reservar esta habitación"),
+                $"{Model.Url()}#{HabitacionEnLaPagina.AnclaDeLaReserva}",
+                HabitacionEnLaPagina.Parametro,
+                "syn-catalog-list syn-stay-page__habitaciones"))
         }
         @if (conReserva)
         {

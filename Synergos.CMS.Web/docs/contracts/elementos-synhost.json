@@ -842,6 +842,7 @@
         "Travel.Booking"
       ],
       "claves": [
+        "Travel.Booking.AllRooms",
         "Travel.Booking.BadRequest",
         "Travel.Booking.CancelPending",
         "Travel.Booking.CancelledNoCharge",
@@ -868,6 +869,7 @@
         "Travel.Booking.NotConfirmable",
         "Travel.Booking.NotFound",
         "Travel.Booking.NothingFulfilled",
+        "Travel.Booking.OnlyRoom",
         "Travel.Booking.PartRefunded",
         "Travel.Booking.PartiallyConfirmed",
         "Travel.Booking.PastTripsUnavailable",
@@ -4443,6 +4445,7 @@
         "Travel.Booking"
       ],
       "claves": [
+        "Travel.Booking.AllRooms",
         "Travel.Booking.BadRequest",
         "Travel.Booking.CancelPending",
         "Travel.Booking.CancelledNoCharge",
@@ -4469,6 +4472,7 @@
         "Travel.Booking.NotConfirmable",
         "Travel.Booking.NotFound",
         "Travel.Booking.NothingFulfilled",
+        "Travel.Booking.OnlyRoom",
         "Travel.Booking.PartRefunded",
         "Travel.Booking.PartiallyConfirmed",
         "Travel.Booking.PastTripsUnavailable",

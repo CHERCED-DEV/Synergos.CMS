@@ -14,9 +14,12 @@ namespace Synergos.CMS.Web.Services;
 /// </remarks>
 public static class DescripcionDeLaPagina
 {
-    /// <summary>Los resúmenes que las fichas ya traen, en el orden en que se prefieren.</summary>
+    /// <summary>
+    /// Los resúmenes que las fichas ya traen, en el orden en que se prefieren. La estadía y la habitación, que pinta un
+    /// controlador, dan el suyo (006, vuelta 5, D-006-P5b): antes salían con la descripción de la portada de Viajes.
+    /// </summary>
     public static readonly IReadOnlyList<string> ResumenesPropios =
-        ["productDescriptionText", "categoryDescription", "equipmentSummary"];
+        ["productDescriptionText", "categoryDescription", "equipmentSummary", "stayDescription", "roomDescription"];
 
     /// <summary>El largo máximo; los buscadores muestran unos 155–160 caracteres.</summary>
     public const int Largo = 160;

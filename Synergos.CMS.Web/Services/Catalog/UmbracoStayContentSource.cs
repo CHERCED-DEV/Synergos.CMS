@@ -60,11 +60,19 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
     public Task<IReadOnlyList<StayDetail>> GetAllAsync(
         string? scope = null,
         CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<StayDetail>>(Leer(avisar: true).Select(e => e.Estadia).ToList());
+
+    /// <summary>
+    /// Las estadías servibles con su nodo, en el orden del árbol: las habitaciones de cada una son hijas de su nodo
+    /// (<see cref="UmbracoStayRoomContentSource"/>, 006 vuelta 5).
+    /// </summary>
+    /// <param name="avisar">Si emite al log lo que falta; quien sólo necesita los nodos no repite los avisos.</param>
+    internal IReadOnlyList<(IPublishedContent Nodo, StayDetail Estadia)> Leer(bool avisar)
     {
         var (sitio, nodes) = ResolveNodes();
         if (sitio is null || nodes.Count == 0)
         {
-            return Task.FromResult<IReadOnlyList<StayDetail>>(Array.Empty<StayDetail>());
+            return [];
         }
 
         // Las etiquetas se resuelven UNA vez por llamada, no una por estadía: son las mismas
@@ -74,12 +82,15 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
         var specLabels = ResolveSpecLabels(cultura);
         var reviewLabels = ResolveReviewLabels(cultura);
 
-        var stays = new List<StayDetail>(nodes.Count);
+        var stays = new List<(IPublishedContent Nodo, StayDetail Estadia)>(nodes.Count);
         for (var lugar = 0; lugar < nodes.Count; lugar++)
         {
             var node = nodes[lugar];
             var result = StayContentRules.BuildStay(Read(node), specLabels, reviewLabels);
-            Emit(result.Issues);
+            if (avisar)
+            {
+                Emit(result.Issues);
+            }
 
             if (result.Value is not null)
             {
@@ -87,18 +98,23 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
                 // la lectura genérica la ofrezca (D2 = A) y una tarjeta lleve a ella. Con ella va la página de «Mi reserva»
                 // que la estadía declara, adonde lleva el correo de su reserva (D-006-H3). Y su lugar en el árbol, que es el
                 // orden que le dio el editor: la lectura lista en ese orden (D-006-P4b).
-                stays.Add(result.Value with
+                stays.Add((node, result.Value with
                 {
                     Url = UrlDe(node),
                     ReservationPageUrl = UrlDe(node.Value<IPublishedContent>(ReservationPageAlias)),
                     TreeOrder = lugar,
-                });
+                }));
             }
+        }
+
+        if (!avisar)
+        {
+            return stays;
         }
 
         // Los códigos duplicados solo se ven con el catálogo entero en la mano, así que la
         // comprobación va acá y no dentro de la proyección de cada nodo.
-        Emit(StayContentRules.FindRoomTypeCollisions(stays));
+        Emit(StayContentRules.FindRoomTypeCollisions(stays.Select(s => s.Estadia).ToList()));
 
         var skipped = nodes.Count - stays.Count;
         if (skipped > 0)
@@ -110,7 +126,7 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
                 skipped, nodes.Count);
         }
 
-        return Task.FromResult<IReadOnlyList<StayDetail>>(stays);
+        return stays;
     }
 
     private void Emit(IReadOnlyList<EventContentIssue> issues)
@@ -251,7 +267,7 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
     /// El picker está configurado MÚLTIPLE, así que se pide como colección. Pedirlo en singular
     /// devolvería solo la primera y la ficha se quedaría con una foto.
     /// </remarks>
-    private static IReadOnlyList<string> ReadGallery(IPublishedContent node, string alias)
+    internal static IReadOnlyList<string> ReadGallery(IPublishedContent node, string alias)
     {
         var media = node.Value<IEnumerable<IPublishedContent>>(alias);
         if (media is null)
@@ -266,13 +282,13 @@ public sealed class UmbracoStayContentSource : ICatalogSource<StayDetail>
     }
 
     /// <summary>La URL de una página publicada, o null si no tiene ruta (Umbraco dice «#»).</summary>
-    private static string? UrlDe(IPublishedContent? pagina)
+    internal static string? UrlDe(IPublishedContent? pagina)
     {
         var url = pagina?.Url();
         return string.IsNullOrWhiteSpace(url) || url == "#" ? null : url;
     }
 
-    private static IReadOnlyList<string> ReadTextList(IPublishedContent node, string alias)
+    internal static IReadOnlyList<string> ReadTextList(IPublishedContent node, string alias)
         => node.Value<IEnumerable<string>>(alias)?.ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
 
     /// <summary>

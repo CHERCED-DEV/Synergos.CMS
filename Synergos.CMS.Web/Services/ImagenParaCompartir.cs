@@ -12,8 +12,12 @@ namespace Synergos.CMS.Web.Services;
 /// </summary>
 public static class ImagenParaCompartir
 {
-    /// <summary>Las propiedades con la imagen propia de una página, en orden de preferencia.</summary>
-    public static readonly IReadOnlyList<string> PropiedadesPropias = ["productImages", "equipmentCover", "propertyImages"];
+    /// <summary>
+    /// Las propiedades con la imagen propia de una página, en orden de preferencia. La estadía y la habitación dan la
+    /// primera de su galería (006, vuelta 5, D-006-P5b): antes salían con la de la portada de Viajes.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PropiedadesPropias =
+        ["productImages", "equipmentCover", "propertyImages", "stayGallery", "roomGallery"];
 
     private const string Bloques = "sections";
     private const string ImagenDelBloque = "mediaReference";
