@@ -12,7 +12,8 @@
        resumen propio de la ficha, siteConfigSettings.defaultSeoDescription
        y la seoDescription del siteRoot.
     3. canonicalLink (UrlPicker) override la URL canónica auto-computed.
-    4. ogImage (MediaPicker) fallback a siteConfigSettings.socialOgImage.
+    4. ogImage (MediaPicker); si no, la imagen propia de la página, la
+       socialOgImage de la marca y la del sitio, en ese orden (016, lo que vio 006).
     5. ogType default "website".
     6. metaRobots default "index,follow".
 
@@ -80,10 +81,14 @@
         canonicalUrl = $"https://{canonicalHost}{page.Url()}";
     }
 
-    var ogImage = page?.Value<IPublishedContent>("ogImage") ?? siteConfig?.Value<IPublishedContent>("socialOgImage");
-    var ogImageUrl = ogImage?.Url(mode: UrlMode.Absolute);
-    // Sin ogImage, la imagen propia de la página o la de su primer bloque (D-016-X1).
-    if (string.IsNullOrWhiteSpace(ogImageUrl)) { ogImageUrl = Synergos.CMS.Web.Services.ImagenParaCompartir.DeLaPagina(page); }
+    var ogImageUrl = page?.Value<IPublishedContent>("ogImage")?.Url(mode: UrlMode.Absolute);
+    // Sin ogImage, la imagen propia de la página o la de su primer bloque (D-016-X1); si no tiene, la de la marca, y
+    // después la de su sitio (016, lo que vio 006): la de la marca es el respaldo, no la que tapa la propia.
+    if (string.IsNullOrWhiteSpace(ogImageUrl))
+    {
+        ogImageUrl = Synergos.CMS.Web.Services.ImagenParaCompartir.DeLaPagina(
+            page, () => siteConfig?.Value<IPublishedContent>("socialOgImage")?.Url(mode: UrlMode.Absolute));
+    }
 
     var ogType = PageString("ogType");
     if (string.IsNullOrWhiteSpace(ogType)) ogType = "website";

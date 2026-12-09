@@ -23,12 +23,48 @@ public static class ImagenParaCompartir
     /// categoría muestra un producto); luego la de su sitio, o la primera imagen propia de ese sitio (las vistas de una
     /// app, como el carrito); en la raíz de la plataforma, la de su primer sitio. Null si nada de eso tiene imagen.
     /// </summary>
-    public static string? DeLaPagina(IPublishedContent? pagina)
-    {
-        if (pagina is null) { return null; }
-        if (DeSiMisma(pagina) is { } propia) { return propia; }
-        if (pagina.Children?.Select(DeSuPropiedad).FirstOrDefault(u => u is not null) is { } delHijo) { return delHijo; }
+    public static string? DeLaPagina(IPublishedContent? pagina) => DeLaPagina(pagina, deLaMarca: null);
 
+    /// <summary>
+    /// Igual, con la imagen de la marca (<c>siteConfigSettings.socialOgImage</c>) entre la de la página y la de su sitio:
+    /// la marca es el respaldo de las páginas SIN imagen, no la que tapa la propia (016, lo que vio 006).
+    /// </summary>
+    public static string? DeLaPagina(IPublishedContent? pagina, Func<string?>? deLaMarca)
+        => pagina is null ? null : Resolver(() => DeEllaMisma(pagina), deLaMarca, () => DeSuSitio(pagina));
+
+    /// <summary>
+    /// El orden, por AUSENCIA: la de la página; si no tiene, la de la marca; si tampoco, la del sitio. Cada una se pide
+    /// sólo si la anterior faltó, y una URL vacía cuenta como ausente.
+    /// </summary>
+    public static string? Resolver(Func<string?> deLaPagina, Func<string?>? deLaMarca, Func<string?> delSitio)
+    {
+        foreach (var fuente in new[] { deLaPagina, deLaMarca, delSitio })
+        {
+            if (fuente?.Invoke() is { Length: > 0 } url && !string.IsNullOrWhiteSpace(url)) { return url; }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// El tramo de la página, en orden: lo que va antes que la imagen de la marca. Un paso nuevo del tramo (la estadía de
+    /// una habitación, D-006-P5c) entra en esta lista, no después de la marca.
+    /// </summary>
+    private static readonly IReadOnlyList<Func<IPublishedContent, string?>> TramoDeLaPagina =
+    [
+        DeSiMisma,
+        DeUnHijo,
+    ];
+
+    private static string? DeEllaMisma(IPublishedContent pagina) =>
+        TramoDeLaPagina.Select(paso => paso(pagina)).FirstOrDefault(u => u is not null);
+
+    /// <summary>La del primer hijo con imagen propia: una categoría muestra un producto.</summary>
+    private static string? DeUnHijo(IPublishedContent pagina) =>
+        pagina.Children?.Select(DeSuPropiedad).FirstOrDefault(u => u is not null);
+
+    /// <summary>La de su sitio, o la primera imagen propia dentro de él; en la raíz de la plataforma, la de su primer sitio.</summary>
+    private static string? DeSuSitio(IPublishedContent pagina)
+    {
         if (pagina.AncestorOrSelf(SitioAlias) is { } sitio)
         {
             return (sitio.Id != pagina.Id ? DeSiMisma(sitio) : null) ?? DentroDelSitio(sitio);
