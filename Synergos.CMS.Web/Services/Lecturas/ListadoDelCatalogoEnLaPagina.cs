@@ -20,6 +20,10 @@ public sealed record TarjetaDelListado(
     string? Precio = null);
 
 /// <summary>Lo que pinta el parcial del listado: las tarjetas y lo que pone quien lo coloca (006, vuelta 3).</summary>
+/// <param name="FormaDeImagen">
+/// La «Forma de la imagen» del bloque (D-006-P5): <see cref="ListadoDelCatalogoEnLaPagina.FormaPortada"/>,
+/// <see cref="ListadoDelCatalogoEnLaPagina.FormaAvatar"/> o, sin valor, la automática.
+/// </param>
 public sealed record ListadoEnLaPagina(
     IReadOnlyList<TarjetaDelListado> Tarjetas,
     string? Titulo,
@@ -27,7 +31,8 @@ public sealed record ListadoEnLaPagina(
     string? CtaLabel,
     string? CtaUrl,
     string? ItemParam,
-    string Clases);
+    string Clases,
+    string? FormaDeImagen = null);
 
 /// <summary>
 /// Lo que pinta el bloque «Listado del catálogo» (<c>elementCompCatalogList</c>, 003-salud-cita D-003-V2): la lectura
@@ -45,6 +50,27 @@ public static class ListadoDelCatalogoEnLaPagina
 
     /// <summary>El tope: una página del listado de la lectura genérica.</summary>
     public const int MaximoPermitido = 48;
+
+    /// <summary>«Forma de la imagen»: la regla de siempre, portada si la tarjeta tiene página y avatar si no.</summary>
+    public const string FormaAutomatica = "Automática";
+
+    /// <summary>«Forma de la imagen»: la foto de ancho entero, tenga o no página la tarjeta.</summary>
+    public const string FormaPortada = "Portada";
+
+    /// <summary>«Forma de la imagen»: la foto en el círculo pequeño, tenga o no página la tarjeta.</summary>
+    public const string FormaAvatar = "Avatar";
+
+    /// <summary>
+    /// La clase de la foto de una tarjeta (D-006-P5). La forma ya no sale sólo de si la tarjeta tiene página: el editor
+    /// puede pedir portada o avatar. Sin forma, o con una que no conoce, es la regla de antes: portada con página, avatar
+    /// sin ella. Hoteles la usa para las habitaciones, que van sin página y con la foto como portada.
+    /// </summary>
+    public static string ClaseDeLaImagen(string? forma, string? url) => forma?.Trim() switch
+    {
+        FormaPortada => "syn-catalog-list__cover",
+        FormaAvatar => "syn-catalog-list__image",
+        _ => string.IsNullOrWhiteSpace(url) ? "syn-catalog-list__image" : "syn-catalog-list__cover",
+    };
 
     /// <summary>El máximo que escribió el editor (texto con dígitos), dentro de 1…<see cref="MaximoPermitido"/>.</summary>
     public static int Maximo(string? escrito)
