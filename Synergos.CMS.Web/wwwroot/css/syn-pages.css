@@ -940,6 +940,11 @@ html:has(.syn-launcher) { overflow-x: clip; }
   scroll-margin-top: var(--syn-space-2xl);
 }
 
+/* El ancla de una grilla (`listado-<fuente>`, D-001-E1c): el salto la deja bajo la cabecera fija. */
+[id^="listado-"] {
+  scroll-margin-top: var(--syn-space-24);
+}
+
 /* Comentarios fijos: respetan el measure del artículo y se centran. */
 .syn-post__comments {
   max-width: var(--syn-max-width-article);
@@ -1876,4 +1881,199 @@ html:has(.syn-launcher) { overflow-x: clip; }
 .syn-stay-page__sin-reserva {
   margin: 0;
   color: var(--syn-color-text-secondary);
+}
+
+/* ============================================================
+   La página de un curso (CoursePage, D-001-E1)
+   ============================================================
+   El hero (syn-hero, con su velo), los datos, el temario y las opiniones, y «Otros cursos de <escuela>». */
+.syn-course-page__hero .syn-hero__media ~ .syn-hero__content .syn-hero__eyebrow {
+  color: var(--syn-color-neutral-0);
+}
+
+.syn-course-page .syn-page__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2xl);
+  margin-top: var(--syn-space-2xl);
+}
+
+.syn-course-page__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: var(--syn-space-4);
+  margin: 0;
+}
+
+.syn-course-page__fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-1);
+  padding: var(--syn-space-4);
+  border: 1px solid var(--syn-color-border-subtle);
+  border-radius: var(--syn-radius-lg);
+  background: var(--syn-color-surface-primary);
+}
+
+.syn-course-page__fact dt {
+  font-size: var(--syn-font-size-sm);
+  color: var(--syn-color-text-secondary);
+}
+
+.syn-course-page__fact dd {
+  margin: 0;
+  font-weight: var(--syn-font-weight-semibold);
+  color: var(--syn-color-text-primary);
+}
+
+.syn-course-page__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--syn-space-2xl);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .syn-course-page__columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.syn-course-page__main,
+.syn-course-page__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2xl);
+  min-width: 0;
+}
+
+.syn-course-page__section,
+.syn-course-page__instructor,
+.syn-course-page__reviews {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-4);
+}
+
+.syn-course-page__instructor,
+.syn-course-page__reviews {
+  padding: var(--syn-space-lg);
+}
+
+.syn-course-page__heading {
+  margin: 0;
+  font-size: var(--syn-font-size-xl);
+  font-weight: var(--syn-font-weight-bold);
+  line-height: var(--syn-line-height-snug);
+  color: var(--syn-color-text-primary);
+}
+
+.syn-course-page__outcomes {
+  margin: 0;
+  padding-inline-start: var(--syn-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2);
+}
+
+.syn-course-page__description {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.syn-course-page__modules,
+.syn-course-page__lessons,
+.syn-course-page__review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-4);
+}
+
+.syn-course-page__lessons {
+  gap: var(--syn-space-2);
+}
+
+.syn-course-page__module-title {
+  margin: 0 0 var(--syn-space-2);
+  font-size: var(--syn-font-size-lg);
+  font-weight: var(--syn-font-weight-semibold);
+  color: var(--syn-color-text-primary);
+}
+
+.syn-course-page__lesson {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--syn-space-2) var(--syn-space-4);
+  padding-bottom: var(--syn-space-2);
+  border-bottom: 1px solid var(--syn-color-border-subtle);
+}
+
+.syn-course-page__lesson-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--syn-color-text-primary);
+}
+
+.syn-course-page__preview {
+  font-size: var(--syn-font-size-xs);
+  font-weight: var(--syn-font-weight-semibold);
+  color: var(--syn-color-text-accent);
+}
+
+.syn-course-page__lesson-time,
+.syn-course-page__instructor-headline,
+.syn-course-page__no-reviews,
+.syn-course-page__review-head {
+  margin: 0;
+  color: var(--syn-color-text-secondary);
+}
+
+.syn-course-page__instructor-name,
+.syn-course-page__rating,
+.syn-course-page__review-title {
+  margin: 0;
+  font-weight: var(--syn-font-weight-semibold);
+  color: var(--syn-color-text-primary);
+}
+
+.syn-course-page__instructor-bio,
+.syn-course-page__review-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.syn-course-page__criteria {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-2);
+  margin: 0;
+}
+
+.syn-course-page__criterion {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--syn-space-4);
+  padding-bottom: var(--syn-space-2);
+  border-bottom: 1px solid var(--syn-color-border-subtle);
+}
+
+.syn-course-page__criterion dt {
+  color: var(--syn-color-text-secondary);
+}
+
+.syn-course-page__criterion dd {
+  margin: 0;
+  font-weight: var(--syn-font-weight-semibold);
+  color: var(--syn-color-text-primary);
+  text-align: end;
+}
+
+.syn-course-page__review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--syn-space-1);
 }

@@ -307,7 +307,7 @@ public sealed class AcademyController : ControllerBase
             // Las opiniones, su resumen y si quien lee puede opinar, con la regla de ResenasDeCursos (decisión A). Sin
             // opiniones verificadas no hay resumen: ni 0 ni una nota sembrada.
             Reviews: opiniones.Select(ToReviewDto).ToList(),
-            ReviewSummary: ResumenDeOpiniones(opiniones, calificacion),
+            ReviewSummary: ResumenDeOpiniones(opiniones),
             CanReview: _resenas is not null && await _resenas.PuedeResenarAsync(_gate, detail.Course.Id, cancellationToken),
             // Lo que se le pregunta a quien opina, aunque nadie haya opinado todavía: sin esto, el primero no podía
             // calificar los criterios (D-VERT-3.1c).
@@ -365,7 +365,7 @@ public sealed class AcademyController : ControllerBase
         }
 
         var opiniones = await _resenas.DelCursoAsync(detail.Course.Id, cancellationToken);
-        var cuerpo = new { reviewSummary = ResumenDeOpiniones(opiniones, ResenasDeCursos.CalificacionDe(opiniones)) };
+        var cuerpo = new { reviewSummary = ResumenDeOpiniones(opiniones) };
         return escritura.Resultado is ResultadoDeLaResena.Creada
             ? StatusCode(StatusCodes.Status201Created, cuerpo)
             : Ok(cuerpo);
@@ -407,35 +407,19 @@ public sealed class AcademyController : ControllerBase
         Verified: r.Verificada);
 
     /// <summary>
-    /// El resumen de las opiniones verificadas, o nulo sin ninguna. Lleva los tres criterios; uno que nadie calificó sale sin
-    /// puntaje, en vez de salir con 0.
+    /// El resumen de las opiniones verificadas, o nulo sin ninguna, con la regla de <see cref="ResenasDeCursos.Resumen"/>
+    /// (la misma que lee la página del curso): los tres criterios, y el que nadie calificó sin puntaje, en vez de con 0.
     /// </summary>
-    private static CourseReviewSummaryDto? ResumenDeOpiniones(IReadOnlyList<ResenaDeCurso> opiniones, Calificacion? calificacion)
-    {
-        if (calificacion is null)
-        {
-            return null;
-        }
-
-        var verificadas = opiniones.Where(r => r.Verificada).ToList();
-        return new CourseReviewSummaryDto(
-            Average: calificacion.Promedio,
-            Count: calificacion.Cantidad,
-            Distribution: Enumerable.Range(1, 5).Reverse()
-                .Select(estrellas => new CourseReviewBarDto(estrellas, verificadas.Count(r => r.Calificacion == estrellas)))
-                .ToList(),
-            // Los tres, siempre (D-VERT-3.1c): el que nadie calificó va sin puntaje, ausente y no 0.
-            Criteria: ResenasDeCursos.Criterios
-                .Select(c => (Criterio: c, Notas: verificadas
-                    .Where(r => r.Criterios.ContainsKey(c.Id))
-                    .Select(r => r.Criterios[c.Id])
-                    .ToList()))
-                .Select(x => new CourseReviewCriterionDto(
-                    x.Criterio.Id,
-                    x.Criterio.Etiqueta,
-                    x.Notas.Count == 0 ? null : Math.Round(x.Notas.Average(), 1, MidpointRounding.AwayFromZero)))
-                .ToList());
-    }
+    private static CourseReviewSummaryDto? ResumenDeOpiniones(IReadOnlyList<ResenaDeCurso> opiniones)
+        => ResenasDeCursos.Resumen(opiniones) is { } resumen
+            ? new CourseReviewSummaryDto(
+                Average: resumen.Calificacion.Promedio,
+                Count: resumen.Calificacion.Cantidad,
+                Distribution: resumen.Distribucion.Select(b => new CourseReviewBarDto(b.Estrellas, b.Cantidad)).ToList(),
+                Criteria: resumen.Criterios
+                    .Select(c => new CourseReviewCriterionDto(c.Criterio.Id, c.Criterio.Etiqueta, c.Puntaje))
+                    .ToList())
+            : null;
 
     // ── 3. Enroll ──────────────────────────────────────────────────────
     // POST /api/academy/enroll { courseId, planId?, student:{name,email} }

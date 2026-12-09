@@ -219,6 +219,36 @@ public sealed class ResenasDeCursos : IDisposable
                 verificadas.Count);
     }
 
+    /// <summary>
+    /// El resumen de las opiniones verificadas de un curso, o nulo sin ninguna: ni 0 ni una nota sembrada (T115). Lleva
+    /// los tres criterios, siempre; el que nadie calificó va sin puntaje, ausente y no 0 (D-VERT-3.1c). Lo leen la ficha
+    /// de la app y la página del curso (D-001-E1), así que las dos dicen lo mismo.
+    /// </summary>
+    public static ResumenDeOpiniones? Resumen(IEnumerable<ResenaDeCurso> opiniones)
+    {
+        ArgumentNullException.ThrowIfNull(opiniones);
+        var verificadas = opiniones.Where(r => r.Verificada).ToList();
+        if (CalificacionDe(verificadas) is not { } calificacion)
+        {
+            return null;
+        }
+
+        return new ResumenDeOpiniones(
+            calificacion,
+            Enumerable.Range(1, 5).Reverse()
+                .Select(estrellas => new BarraDeOpiniones(estrellas, verificadas.Count(r => r.Calificacion == estrellas)))
+                .ToList(),
+            Criterios
+                .Select(c => (Criterio: c, Notas: verificadas
+                    .Where(r => r.Criterios.ContainsKey(c.Id))
+                    .Select(r => r.Criterios[c.Id])
+                    .ToList()))
+                .Select(x => new PuntajeDelCriterio(
+                    x.Criterio,
+                    x.Notas.Count == 0 ? null : Math.Round(x.Notas.Average(), 1, MidpointRounding.AwayFromZero)))
+                .ToList());
+    }
+
     /// <summary>El nombre con que sale quien opina: el visible de la sesión, nunca un correo.</summary>
     public static string NombreVisible(IMemberAccessGate sesion)
     {
@@ -247,6 +277,18 @@ public sealed class ResenasDeCursos : IDisposable
 
 /// <summary>Un criterio que califica un curso.</summary>
 public sealed record CriterioDeUnCurso(string Id, string Etiqueta);
+
+/// <summary>El resumen de las opiniones verificadas: la calificación, cuántas dieron cada nota y los tres criterios.</summary>
+public sealed record ResumenDeOpiniones(
+    Calificacion Calificacion,
+    IReadOnlyList<BarraDeOpiniones> Distribucion,
+    IReadOnlyList<PuntajeDelCriterio> Criterios);
+
+/// <summary>Cuántas opiniones dieron <see cref="Estrellas"/> estrellas.</summary>
+public sealed record BarraDeOpiniones(int Estrellas, int Cantidad);
+
+/// <summary>El promedio de un criterio entre las opiniones que lo calificaron; sin ninguna, nulo.</summary>
+public sealed record PuntajeDelCriterio(CriterioDeUnCurso Criterio, double? Puntaje);
 
 /// <summary>Lo que escribe quien opina. Quién es y cuándo lo pone el servidor.</summary>
 public sealed record BorradorDeResena(

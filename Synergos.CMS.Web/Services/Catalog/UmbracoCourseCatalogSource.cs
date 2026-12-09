@@ -225,7 +225,10 @@ public sealed class UmbracoCourseCatalogSource : ICatalogSource<AuthoredCourse>
             // publicó, que también es cierto. **Disparador** para dejar de usarla: que
             // alguien necesite la fecha de la PRIMERA publicación, que hay que guardar
             // (campo del schema o histórico) porque no se deduce de aquí.
-            PublishedAt: DateOnly.FromDateTime(node.UpdateDate));
+            PublishedAt: DateOnly.FromDateTime(node.UpdateDate),
+            // Cada coursePage es una página (CoursePageController, D-001-E1): su URL viaja con el curso para que la
+            // lectura genérica la ofrezca y una tarjeta lleve a ella, como la de una estadía.
+            Url: UrlDe(node));
 
         var detail = new CourseDetail(
             Course: summary,
@@ -247,6 +250,13 @@ public sealed class UmbracoCourseCatalogSource : ICatalogSource<AuthoredCourse>
             Plans: Synergos.CMS.Application.Services.Impl.CoursePricingRules.Build(price, Currency));
 
         return new AuthoredCourse(detail, curriculum.Value);
+    }
+
+    /// <summary>La URL de la página del nodo, o nula si Umbraco no tiene una (sale «#»).</summary>
+    private static string? UrlDe(IPublishedContent node)
+    {
+        var url = node.Url();
+        return string.IsNullOrWhiteSpace(url) || url == "#" ? null : url;
     }
 
     private void Report(IReadOnlyList<CourseContentIssue> issues)

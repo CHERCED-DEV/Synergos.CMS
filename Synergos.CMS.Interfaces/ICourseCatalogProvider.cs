@@ -77,6 +77,10 @@ public static class CourseStatuses
 /// fecha de la última publicación del nodo, sin zona horaria fiable, así que fingir hora y
 /// desfase sería precisión inventada. Los empates los rompe el título, como el resto de los
 /// órdenes de este catálogo.</para>
+///
+/// <para><b><see cref="Url"/> es la página del curso en el sitio, SÓLO si la tiene</b> (D-001-E1): un <c>coursePage</c>
+/// del editor es una página (<c>CoursePageController</c>); un curso de la demo o uno que publicó un instructor no. Es
+/// SUMANDO: en el JSON no aparece si no la hay.</para>
 /// </remarks>
 public sealed record CourseSummary(
     string Id,
@@ -93,7 +97,9 @@ public sealed record CourseSummary(
     int LessonCount,
     int DurationMinutes,
     string Status = CourseStatuses.Published,
-    DateOnly? PublishedAt = null);
+    DateOnly? PublishedAt = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Url = null);
 
 /// <summary>
 /// Detalle completo de un curso (la PDP-curso): el resumen + descripción +

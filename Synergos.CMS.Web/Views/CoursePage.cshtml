@@ -1,0 +1,240 @@
+@*
+    La página de un curso de Educación (D-001-E1): la pinta CoursePageController para el nodo coursePage, que no tiene
+    plantilla. Todo sale del catálogo de la academia, el mismo proveedor que lee la app:
+    - el hero (syn-hero, con el velo de D-016-H1) con «Inscribirme», que lleva a la ficha de la app;
+    - los datos del curso, lo que vas a lograr, el temario y quién lo dicta;
+    - las opiniones con la regla de la app (ResenasDeCursos.Resumen): sin opiniones lo dice, y el criterio sin
+      calificar va «Sin puntaje», nunca 0;
+    - «Otros cursos de <escuela>», sólo si la escuela tiene otro;
+    - los datos estructurados (schema.org/Course): la oferta sólo con un precio conocido.
+    La página es igual para todos: no lee la sesión.
+*@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
+@using Synergos.CMS.Interfaces
+@using Synergos.CMS.Interfaces.Lecturas
+@using Synergos.CMS.Web.Services.Academy
+@using Synergos.CMS.Web.Services.Lecturas
+@inject ICourseCatalogProvider Cursos
+@inject IPriceFormatter Precios
+@inject IEnumerable<ILecturaDelCatalogo> Lecturas
+@inject Microsoft.Extensions.Logging.ILogger<FichaDelCurso> Log
+@{
+    Layout = "_Layout";
+    var esCo = System.Globalization.CultureInfo.GetCultureInfo("es-CO");
+    var curso = await FichaDelCursoEnLaPagina.CursoAsync(
+        Cursos,
+        Model.Value<string>("courseSlug"),
+        Log,
+        Context.RequestAborted);
+    var ficha = curso == null ? null : FichaDelCursoEnLaPagina.Ficha(curso, Precios);
+    var sitio = Model.AncestorOrSelf("siteRoot");
+    var inscripcion = ficha == null ? null : FichaDelCursoEnLaPagina.Inscripcion(sitio?.Url(), ficha.Id);
+
+    var resenas = Context.RequestServices.GetService(typeof(ResenasDeCursos)) as ResenasDeCursos;
+    var opiniones = ficha == null || resenas == null
+        ? new List<ResenaDeCurso>()
+        : (await resenas.DelCursoAsync(ficha.Id, Context.RequestAborted)).ToList();
+    var resumen = ResenasDeCursos.Resumen(opiniones);
+    var verificadas = opiniones.Where(r => r.Verificada).Take(FichaDelCursoEnLaPagina.OpinionesALaVista).ToList();
+
+    var otros = new List<TarjetaDelListado>();
+    if (ficha != null && !string.IsNullOrWhiteSpace(ficha.Escuela))
+    {
+        var deLaEscuela = await ListadoDelCatalogoEnLaPagina.LeerAsync(
+            Lecturas,
+            Synergos.CMS.Application.Services.Impl.CatalogoDeEducacion.Vertical,
+            "nivel",
+            ListadoDelCatalogoEnLaPagina.MaximoPorDefecto,
+            new Dictionary<string, IReadOnlyList<string>> { [FichaDelCursoEnLaPagina.CampoEscuela] = new[] { ficha.Escuela } },
+            Log,
+            Context.RequestAborted);
+        otros.AddRange(deLaEscuela.Where(t => !string.Equals(t.Id, ficha.Id, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    var origen = Context.Request.Scheme + "://" + Context.Request.Host;
+    var host = sitio?.Value<string>("canonicalHostname");
+    var urlDelSitio = string.IsNullOrWhiteSpace(host) ? null : "https://" + host.Trim();
+    string Nota(double valor) => valor.ToString("0.0", esCo);
+}
+<article class="syn-page syn-course-page syn-space--top-2xl syn-space--bottom-2xl syn-space--inline-lg">
+    @if (ficha == null)
+    {
+        <header class="syn-page__header">
+            <h1 class="syn-page__title">@Model.Name</h1>
+        </header>
+    }
+    else
+    {
+        <section class="syn-hero syn-course-page__hero">
+            @if (!string.IsNullOrWhiteSpace(ficha.Portada))
+            {
+                var portada = Synergos.CMS.Web.Services.ImagenServida.Url(ficha.Portada, FichaDelCursoEnLaPagina.AnchoDeLaPortada);
+                Synergos.CMS.Web.Services.ArribaDelPliegue.Ocupar(Context);
+                <link rel="preload" as="image" href="@portada" fetchpriority="high" />
+                <div class="syn-hero__media">
+                    <img src="@portada" alt="" loading="eager" fetchpriority="high" />
+                </div>
+            }
+            <div class="syn-hero__content">
+                @if (!string.IsNullOrWhiteSpace(ficha.Escuela))
+                {
+                    <span class="syn-hero__eyebrow">@ficha.Escuela</span>
+                }
+                <h1 class="syn-hero__title">@ficha.Titulo</h1>
+                @if (!string.IsNullOrWhiteSpace(ficha.Subtitulo))
+                {
+                    <p class="syn-hero__subtitle">@ficha.Subtitulo</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(inscripcion))
+                {
+                    <div class="syn-hero__ctas">
+                        <a class="syn-button syn-button--primary" href="@inscripcion">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Enroll", "Inscribirme")</a>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <div class="syn-page__body">
+            <dl class="syn-course-page__facts">
+                @if (!string.IsNullOrWhiteSpace(ficha.Nivel))
+                {
+                    <div class="syn-course-page__fact"><dt>@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Level", "Nivel")</dt><dd>@ficha.Nivel</dd></div>
+                }
+                @if (ficha.Lecciones > 0)
+                {
+                    <div class="syn-course-page__fact"><dt>@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Lessons", "Lecciones")</dt><dd>@ficha.Lecciones</dd></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(ficha.Duracion))
+                {
+                    <div class="syn-course-page__fact"><dt>@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Duration", "Duración")</dt><dd>@ficha.Duracion</dd></div>
+                }
+                @if (ficha.Gratis || !string.IsNullOrWhiteSpace(ficha.Precio))
+                {
+                    <div class="syn-course-page__fact"><dt>@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Price", "Precio")</dt><dd class="syn-course-page__price">@(ficha.Gratis ? Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Free", "Gratis") : ficha.Precio)</dd></div>
+                }
+            </dl>
+
+            <div class="syn-course-page__columns">
+                <div class="syn-course-page__main">
+                    @if (ficha.Logros.Count > 0)
+                    {
+                        <section class="syn-course-page__section" aria-labelledby="syn-course-logros">
+                            <h2 id="syn-course-logros" class="syn-course-page__heading">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Outcomes", "Lo que vas a lograr")</h2>
+                            <ul class="syn-course-page__outcomes">
+                                @foreach (var logro in ficha.Logros)
+                                {
+                                    <li>@logro</li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(ficha.Descripcion))
+                    {
+                        <section class="syn-course-page__section" aria-labelledby="syn-course-sobre">
+                            <h2 id="syn-course-sobre" class="syn-course-page__heading">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.About", "Sobre el curso")</h2>
+                            <p class="syn-paragraph syn-course-page__description">@ficha.Descripcion</p>
+                        </section>
+                    }
+                    @if (ficha.Temario.Count > 0)
+                    {
+                        <section class="syn-course-page__section" aria-labelledby="syn-course-temario">
+                            <h2 id="syn-course-temario" class="syn-course-page__heading">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Syllabus", "Temario")</h2>
+                            <ol class="syn-course-page__modules">
+                                @foreach (var modulo in ficha.Temario)
+                                {
+                                    <li class="syn-course-page__module">
+                                        <h3 class="syn-course-page__module-title">@modulo.Titulo</h3>
+                                        <ol class="syn-course-page__lessons">
+                                            @foreach (var leccion in modulo.Lecciones)
+                                            {
+                                                <li class="syn-course-page__lesson">
+                                                    <span class="syn-course-page__lesson-title">@leccion.Titulo</span>
+                                                    @if (leccion.DeMuestra)
+                                                    {
+                                                        <span class="syn-course-page__preview">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Preview", "Vista previa")</span>
+                                                    }
+                                                    @if (!string.IsNullOrWhiteSpace(leccion.Duracion))
+                                                    {
+                                                        <span class="syn-course-page__lesson-time">@leccion.Duracion</span>
+                                                    }
+                                                </li>
+                                            }
+                                        </ol>
+                                    </li>
+                                }
+                            </ol>
+                        </section>
+                    }
+                </div>
+                <aside class="syn-course-page__aside">
+                    @if (ficha.Instructor != null)
+                    {
+                        <section class="syn-card syn-card--outlined syn-course-page__instructor" aria-labelledby="syn-course-instructor">
+                            <h2 id="syn-course-instructor" class="syn-course-page__heading">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Instructor", "Quién lo dicta")</h2>
+                            <p class="syn-course-page__instructor-name">@ficha.Instructor.Nombre</p>
+                            @if (!string.IsNullOrWhiteSpace(ficha.Instructor.Titular))
+                            {
+                                <p class="syn-course-page__instructor-headline">@ficha.Instructor.Titular</p>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(ficha.Instructor.Bio))
+                            {
+                                <p class="syn-paragraph syn-course-page__instructor-bio">@ficha.Instructor.Bio</p>
+                            }
+                        </section>
+                    }
+                    <section class="syn-card syn-card--outlined syn-course-page__reviews" aria-labelledby="syn-course-opiniones">
+                        <h2 id="syn-course-opiniones" class="syn-course-page__heading">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Reviews", "Opiniones")</h2>
+                        @if (resumen == null)
+                        {
+                            <p class="syn-course-page__no-reviews">@Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.NoReviews", "Todavía no hay opiniones de este curso.")</p>
+                        }
+                        else
+                        {
+                            <p class="syn-course-page__rating">@(resumen.Calificacion.Cantidad == 1
+                                ? string.Format(esCo, Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.RatingOne", "{0} de 5 · 1 opinión verificada"), Nota(resumen.Calificacion.Promedio))
+                                : string.Format(esCo, Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Rating", "{0} de 5 · {1} opiniones verificadas"), Nota(resumen.Calificacion.Promedio), resumen.Calificacion.Cantidad))</p>
+                            <dl class="syn-course-page__criteria">
+                                @foreach (var criterio in resumen.Criterios)
+                                {
+                                    <div class="syn-course-page__criterion">
+                                        <dt>@criterio.Criterio.Etiqueta</dt>
+                                        <dd>@(criterio.Puntaje is { } puntaje ? Nota(puntaje) : Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Unrated", "Sin puntaje"))</dd>
+                                    </div>
+                                }
+                            </dl>
+                            @if (verificadas.Count > 0)
+                            {
+                                <ul class="syn-course-page__review-list">
+                                    @foreach (var opinion in verificadas)
+                                    {
+                                        <li class="syn-course-page__review">
+                                            <p class="syn-course-page__review-head"><strong>@opinion.Autor</strong> · @opinion.Calificacion/5 · @opinion.Fecha.ToString("d 'de' MMMM 'de' yyyy", esCo)</p>
+                                            @if (!string.IsNullOrWhiteSpace(opinion.Titulo))
+                                            {
+                                                <p class="syn-course-page__review-title">@opinion.Titulo</p>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(opinion.Texto))
+                                            {
+                                                <p class="syn-course-page__review-text">@opinion.Texto</p>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        }
+                    </section>
+                </aside>
+            </div>
+
+            @if (otros.Count > 0)
+            {
+                @await Html.PartialAsync("Elements/Comp/_ListadoDelCatalogo", new ListadoEnLaPagina(
+                    otros,
+                    string.Format(esCo, Umbraco.GetDictionaryValueOrDefault("Academy.CoursePage.Others", "Otros cursos de {0}"), ficha.Escuela),
+                    null, null, null, null,
+                    "syn-catalog-list syn-course-page__otros"))
+            }
+        </div>
+        <script type="application/ld+json">@Html.Raw(FichaDelCursoEnLaPagina.DatosEstructurados(curso!, origen, Model.Url(), sitio?.Value<string>("siteDisplayName"), urlDelSitio))</script>
+    }
+</article>

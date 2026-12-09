@@ -22,6 +22,8 @@ public sealed class CursosDelCatalogo : IFuenteDeListado
             .Select(c => new FilaDelListado(
                 Id: c.Id,
                 Title: c.Title,
+                // La tarjeta lleva a la página del curso, si la tiene (D-001-E1).
+                Href: string.IsNullOrWhiteSpace(c.Url) ? null : c.Url,
                 Image: ImagenesDeLasApps.Tarjeta(c.CoverImageUrl),
                 ImageAlt: c.Title,
                 Badge: c.Category,

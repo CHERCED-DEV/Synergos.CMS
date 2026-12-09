@@ -105,7 +105,9 @@ public static class CatalogoDeEducacion
             PrecioAntes: null,
             Calificacion: null,
             Disponibles: null,
-            Atributos: atributos);
+            Atributos: atributos,
+            // La página del curso, sólo si la tiene (D-001-E1): la del coursePage del editor.
+            Url: string.IsNullOrWhiteSpace(c.Url) ? null : c.Url);
     }
 
     private static IReadOnlyList<string> Imagenes(CourseSummary c)

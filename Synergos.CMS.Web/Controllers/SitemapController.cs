@@ -144,16 +144,25 @@ public sealed class SitemapController : ControllerBase
 
     /// <summary>
     /// Sólo una página entra al sitemap: un nodo con plantilla (D-016-Q7b). Sin plantilla es configuración (alertas,
-    /// notas del pie) o un dato que pinta una app (equipos, profesionales, el inventario viejo), y su URL da 404.
+    /// notas del pie) o un dato que pinta una app (equipos, profesionales, el inventario viejo), y su URL da 404; salvo
+    /// los tipos que pinta un controlador (ver <see cref="EsPagina(IPublishedContent)"/>).
     /// </summary>
     public static bool EsPagina(int? templateId) => templateId is > 0;
 
     /// <summary>
-    /// Si el nodo entra al sitemap: una página (<see cref="EsPagina"/>) que no lleva «Ocultar de búsqueda» (D-SEO-1).
-    /// La marca saca de TODA búsqueda, y el sitemap es la lista que se le da a los motores.
+    /// Si el nodo es una página: tiene plantilla, o es de un tipo cuya página pinta un controlador
+    /// (<see cref="Synergos.CMS.Web.Services.PaginasDeUnControlador"/>: las estadías y los cursos, D-001-E1). El menú no
+    /// usa esta regla, sólo la plantilla.
+    /// </summary>
+    public static bool EsPagina(IPublishedContent node)
+        => EsPagina(node.TemplateId) || Synergos.CMS.Web.Services.PaginasDeUnControlador.Pinta(node.ContentType?.Alias);
+
+    /// <summary>
+    /// Si el nodo entra al sitemap: una página (<see cref="EsPagina(IPublishedContent)"/>) que no lleva «Ocultar de
+    /// búsqueda» (D-SEO-1). La marca saca de TODA búsqueda, y el sitemap es la lista que se le da a los motores.
     /// </summary>
     public static bool Entra(IPublishedContent node, IPublishedValueFallback fallback)
-        => EsPagina(node.TemplateId) && !Synergos.CMS.Web.Services.OcultaDeLaBusqueda.Es(node, fallback);
+        => EsPagina(node) && !Synergos.CMS.Web.Services.OcultaDeLaBusqueda.Es(node, fallback);
 
     private static void EmitNode(
         XmlWriter writer,

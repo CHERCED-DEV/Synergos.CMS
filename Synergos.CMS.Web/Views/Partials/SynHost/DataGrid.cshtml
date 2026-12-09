@@ -13,4 +13,4 @@
     var resuelto = Resolutor.Resolver(Model);
     var result = await Emitter.EmitAsync(SolicitudSynHost.Para(resuelto, Model.Value<string>("configOverride"), System.Globalization.CultureInfo.CurrentUICulture));
 }
-@await Html.PartialAsync("SynHost/_Wrapper", (Model, result.ScriptHtml, result.ElementHtml))
+@await Html.PartialAsync("SynHost/_Wrapper", (Model, result.ScriptHtml, AnclaDeLaGrilla.ConId(result.ElementHtml, AnclaDeLaGrilla.Reservar(Model.Value<string>("fuente"), Context.Items))))
