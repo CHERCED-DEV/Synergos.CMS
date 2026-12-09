@@ -113,6 +113,7 @@ public sealed class BookingController : ControllerBase
 
         // Sólo las habitaciones de esa estadía (D-006-H1): lo decide el servidor con los códigos que declara su ficha en el
         // catálogo, no la pantalla. Un slug que no es una estadía no cae a «todas».
+        StayDetail? deLaEstadia = null;
         if (!string.IsNullOrWhiteSpace(request.Stay))
         {
             var slug = request.Stay.Trim();
@@ -123,12 +124,21 @@ public sealed class BookingController : ControllerBase
             }
             var suyas = new HashSet<string>(stay.RoomTypeCodes, StringComparer.OrdinalIgnoreCase);
             offers = offers.Where(o => suyas.Contains(o.RoomTypeCode)).ToList();
+            deLaEstadia = stay;
         }
         else if (_stays is not null)
         {
             // Sin estadía, todas las que tienen una (D-REL-2): una habitación que ninguna estadía declara —el código que
             // llega antes que su contenido— no se ofrece. Se degrada por AUSENCIA.
             offers = await ConEstadiaAsync(_stays, offers, cancellationToken);
+        }
+
+        // La habitación elegida («Reservar esta habitación», D-006-P5 D3): sólo sus tarifas. Vale sólo si su estadía la
+        // declara; una que no vale se IGNORA y se ofrecen todas, nunca un error. La respuesta dice cuál se aplicó.
+        var habitacion = await HabitacionPedidaAsync(request.Room, deLaEstadia, cancellationToken);
+        if (habitacion is not null)
+        {
+            offers = offers.Where(o => string.Equals(o.RoomTypeCode, habitacion, StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
         // «Hoy» en el SITIO: la política cuenta días hasta el check-in del hotel; en UTC, desde las
@@ -162,7 +172,26 @@ public sealed class BookingController : ControllerBase
         return Ok(new SearchResponse(
             CheckIn: request.CheckIn,
             CheckOut: request.CheckOut,
-            Offers: results));
+            Offers: results,
+            Room: habitacion));
+    }
+
+    /// <summary>
+    /// El código de la habitación pedida como lo declara su estadía, o null si no se pidió o no vale: con
+    /// <paramref name="estadia"/>, ha de ser de las suyas; sin ella, de la estadía que la declara. Sin catálogo no hay con
+    /// qué validarla, y se ignora.
+    /// </summary>
+    private async Task<string?> HabitacionPedidaAsync(string? pedida, StayDetail? estadia, CancellationToken cancellationToken)
+    {
+        var codigo = pedida?.Trim();
+        if (string.IsNullOrEmpty(codigo) || _stays is null)
+        {
+            return null;
+        }
+
+        // El proveedor resuelve también por código de habitación: la que lo declara.
+        var duena = estadia ?? await _stays.GetStayAsync(codigo, cancellationToken);
+        return duena?.RoomTypeCodes.FirstOrDefault(c => string.Equals(c?.Trim(), codigo, StringComparison.OrdinalIgnoreCase))?.Trim();
     }
 
     /// <summary>
@@ -585,11 +614,16 @@ public sealed class BookingController : ControllerBase
     /// La estadía del catálogo cuyas habitaciones se buscan (su slug, D-006-H1): el sitio de un hotel sólo ofrece las suyas.
     /// Sin ella, todas, como siempre.
     /// </param>
+    /// <param name="Room">
+    /// El código de UNA habitación («Reservar esta habitación», D-006-P5 D3): sólo sus tarifas. Vale sólo si su estadía la
+    /// declara (con <paramref name="Stay"/>, ha de ser de ésa); si no vale, se ignora y se ofrecen todas.
+    /// </param>
     public sealed record SearchRequest(
         DateOnly CheckIn,
         DateOnly CheckOut,
         IReadOnlyList<RoomOccupancyRequest>? Rooms,
-        string? Stay = null);
+        string? Stay = null,
+        string? Room = null);
 
     /// <summary>POST /api/booking/hold — oferta elegida + datos del huésped.</summary>
     /// <remarks>
@@ -700,10 +734,16 @@ public sealed class BookingController : ControllerBase
         int RoomsLeft,
         string ProductRef);
 
+    /// <param name="Room">
+    /// La habitación que la búsqueda aplicó (D-006-P5 D3), como la declara su estadía; no viaja si no se pidió o no valía:
+    /// así el asistente sabe si mostrar «Ver todas las habitaciones».
+    /// </param>
     public sealed record SearchResponse(
         DateOnly CheckIn,
         DateOnly CheckOut,
-        IReadOnlyList<RoomOfferResponse> Offers);
+        IReadOnlyList<RoomOfferResponse> Offers,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        string? Room = null);
 
     public sealed record ReservationResponse(
         string ReservationId,

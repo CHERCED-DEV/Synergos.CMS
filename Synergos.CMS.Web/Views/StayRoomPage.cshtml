@@ -1,0 +1,57 @@
+@*
+    La página de una habitación (006, vuelta 5, D-006-P5 D1): la pinta StayRoomController para el nodo stayRoom, que no
+    tiene plantilla, sólo si su estadía la vende. Se compone con lo que ya existe:
+    - la ficha de la estadía (_FichaDeLaEstadia), con las fotos, la descripción y las características de la habitación y su
+      «desde», el mismo de su tarjeta (lectura habitaciones);
+    - «Reservar esta habitación», al asistente de SU estadía con la habitación puesta (?habitacion=, D3);
+    - los datos estructurados (schema.org/HotelRoom) sólo con lo que la habitación dice de sí, sin precio.
+*@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.PublishedContent.IPublishedContent>
+@using Synergos.CMS.Application.Services.Impl
+@using Synergos.CMS.Interfaces
+@using Synergos.CMS.Interfaces.Lecturas
+@using Synergos.CMS.Web.Services.Lecturas
+@inject IEnumerable<ILecturaDelCatalogo> Lecturas
+@inject Microsoft.Extensions.Logging.ILogger<FichaDeLaEstadia> Log
+@{
+    Layout = "_Layout";
+    var habitacion = (StayRoomDetail)ViewData[Synergos.CMS.Web.Controllers.StayRoomController.Clave]!;
+    var desde = await FichaDeLaEstadiaEnLaPagina.DesdeDelVerticalAsync(
+        Lecturas, CatalogoDeHabitaciones.Vertical, habitacion.Code, Log, Context.RequestAborted);
+    var ficha = HabitacionEnLaPagina.Ficha(habitacion, desde);
+    var reservar = HabitacionEnLaPagina.Reservar(habitacion);
+    var capacidad = habitacion.MaxGuests is int huespedes && huespedes > 0
+        ? TextosDeLaHabitacion.Capacidad(Umbraco.GetDictionaryValue(TextosDeLaHabitacion.ClaveCapacidad), huespedes)
+        : null;
+    var origen = Context.Request.Scheme + "://" + Context.Request.Host;
+}
+<article class="syn-page syn-page-standard syn-stay-page syn-stay-room-page syn-space--top-2xl syn-space--bottom-2xl syn-space--inline-lg">
+    <header class="syn-page__header">
+        @if (!string.IsNullOrWhiteSpace(habitacion.StayName))
+        {
+            @if (!string.IsNullOrWhiteSpace(habitacion.StayUrl))
+            {
+                <a class="syn-page__eyebrow syn-stay-room-page__estadia" href="@habitacion.StayUrl">@habitacion.StayName</a>
+            }
+            else
+            {
+                <span class="syn-page__eyebrow">@habitacion.StayName</span>
+            }
+        }
+        <h1 class="syn-page__title">@habitacion.Name</h1>
+        @if (!string.IsNullOrWhiteSpace(capacidad))
+        {
+            <p class="syn-page__subtitle">@capacidad</p>
+        }
+    </header>
+    <div class="syn-page__body">
+        @await Html.PartialAsync("Elements/Comp/_FichaDeLaEstadia", new FichaEnLaPagina(
+            ficha,
+            null,
+            null,
+            reservar == null ? null : Umbraco.GetDictionaryValueOrDefault("Stay.Room.Book", "Reservar esta habitación"),
+            reservar,
+            "syn-stay-detail"))
+    </div>
+    <script type="application/ld+json">@Html.Raw(HabitacionEnLaPagina.DatosEstructurados(habitacion, origen))</script>
+</article>

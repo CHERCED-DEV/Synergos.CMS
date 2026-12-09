@@ -182,8 +182,8 @@ public sealed partial class SeamComposer
         // Esta seam es de SOLO LECTURA (GetStayAsync y nada más), así que —a diferencia de
         // Eventos e Inmobiliaria— no lleva capa durable encima: no hay nada que publicar desde
         // la app que haya que persistir aparte.
-        services.AddSingleton<ICatalogSource<StayDetail>>(sp =>
-            ActivatorUtilities.CreateInstance<UmbracoStayContentSource>(sp));
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<UmbracoStayContentSource>(sp));
+        services.AddSingleton<ICatalogSource<StayDetail>>(sp => sp.GetRequiredService<UmbracoStayContentSource>());
         services.AddSingleton<IStayContentProvider>(sp =>
             IsCmsSource(sp, UmbracoStayContentSource.Vertical)
                 ? new CatalogStayContentProvider(sp.GetRequiredService<ICatalogSource<StayDetail>>())
@@ -204,10 +204,24 @@ public sealed partial class SeamComposer
                 ?? sp.GetRequiredService<ICatalogSource<StayDetail>>(),
             sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
             sp.GetRequiredService<PrecioDesdeDeLasEstadias>(),
-            texto => Synergos.CMS.Web.Services.Lecturas.RotuloDelPrecioDesde.Rotulo(
-                sp.GetService<Umbraco.Cms.Core.Dictionary.ICultureDictionaryFactory>()?.CreateDictionary(System.Globalization.CultureInfo.CurrentUICulture)[
-                    Synergos.CMS.Web.Services.Lecturas.RotuloDelPrecioDesde.Clave],
-                texto)));
+            Synergos.CMS.Web.Services.Lecturas.RotuloDelPrecioDesde.DelSitio(
+                sp.GetService<Umbraco.Cms.Core.Dictionary.ICultureDictionaryFactory>(), () => CulturaDelSitio(sp))));
+
+        // 006, vuelta 5 (D-006-P5): las habitaciones que el editor escribió como stayRoom, en las lecturas genéricas
+        // (api/lecturas/habitaciones/…) con su «desde» por habitación, de la MISMA consulta por noche que las estadías. Sin
+        // la fuente de contenido (`demo`) no hay habitaciones: la muestra sembrada no las tiene.
+        services.AddSingleton<ICatalogSource<StayRoomDetail>>(sp =>
+            IsCmsSource(sp, UmbracoStayContentSource.Vertical)
+                ? ActivatorUtilities.CreateInstance<UmbracoStayRoomContentSource>(sp)
+                : new SinHabitaciones());
+        services.AddTransient<Synergos.CMS.Interfaces.Lecturas.ILecturaDelCatalogo>(sp => CatalogoDeHabitaciones.Lectura(
+            sp.GetRequiredService<ICatalogSource<StayRoomDetail>>(),
+            sp.GetRequiredService<IOptionsMonitor<CatalogSettings>>().CurrentValue,
+            sp.GetRequiredService<PrecioDesdeDeLasEstadias>(),
+            Synergos.CMS.Web.Services.Lecturas.RotuloDelPrecioDesde.DelSitio(
+                sp.GetService<Umbraco.Cms.Core.Dictionary.ICultureDictionaryFactory>(), () => CulturaDelSitio(sp)),
+            Synergos.CMS.Web.Services.Lecturas.TextosDeLaHabitacion.DelSitio(
+                sp.GetService<Umbraco.Cms.Core.Dictionary.ICultureDictionaryFactory>(), () => CulturaDelSitio(sp))));
 
         // D-VERT-3.1b, tanda 3 — los viajes en las lecturas genéricas de pedidos (api/lecturas/viajes/pedidos): por
         // ViajesDelViajero, lo mismo que «Mis viajes» (los del correo de la sesión), sin el nombre ni el correo del checkout.
@@ -237,6 +251,19 @@ public sealed partial class SeamComposer
         // pueda grabar y un test no sea intermitente. Singleton — sin estado, catálogo fijo.
         services.AddSingleton<ISeatMapProvider, StubCabinSeatMapProvider>();
 
+    }
+
+    /// <summary>
+    /// La cultura del sitio de la petición (<see cref="SitioDeLaPeticion"/>): en ella se leen los textos de las lecturas de
+    /// Viajes, igual en la página que en la API (D-006-P5, lo menor 2).
+    /// </summary>
+    private static string? CulturaDelSitio(IServiceProvider sp) => sp.GetService<SitioDeLaPeticion>()?.Resolver().Cultura;
+
+    /// <summary>Sin la fuente de contenido no hay habitaciones (la muestra sembrada no las tiene).</summary>
+    private sealed class SinHabitaciones : ICatalogSource<StayRoomDetail>
+    {
+        public Task<IReadOnlyList<StayRoomDetail>> GetAllAsync(string? scope = null, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<StayRoomDetail>>([]);
     }
 
     /// <summary>

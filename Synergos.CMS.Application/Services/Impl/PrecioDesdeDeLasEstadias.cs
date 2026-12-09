@@ -18,10 +18,10 @@ namespace Synergos.CMS.Application.Services.Impl;
 /// <para><b>Se degrada por AUSENCIA.</b> Si el motor falla, si tarda más que <see cref="Plazo"/> o si esa noche la
 /// estadía no tiene cupo, no hay «desde» y la página sale igual, sin precio.</para>
 ///
-/// <para><b>Una consulta por noche.</b> El motor da en una consulta las ofertas de todas las habitaciones, y cada estadía
-/// toma las de sus códigos. Lo cotizado se guarda <see cref="Vigencia"/> con la estadía y la noche en la llave: a
-/// medianoche cambia la noche, y con ella la llave. Lo que falló no se guarda, y la siguiente página vuelve a
-/// preguntar.</para>
+/// <para><b>Una consulta por noche.</b> El motor da en una consulta las ofertas de todas las habitaciones: cada estadía
+/// toma las de sus códigos, y cada habitación las de su código (vuelta 5, D-006-P5 D2). Lo cotizado se guarda
+/// <see cref="Vigencia"/> con la noche en la llave, y sirve a la vez a las estadías y a las habitaciones: a medianoche
+/// cambia la noche, y con ella la llave. Lo que falló no se guarda, y la siguiente página vuelve a preguntar.</para>
 /// </remarks>
 public sealed class PrecioDesdeDeLasEstadias
 {
@@ -38,7 +38,7 @@ public sealed class PrecioDesdeDeLasEstadias
     private readonly IPriceFormatter _precios;
     private readonly TimeProvider _reloj;
     private readonly TimeZoneInfo _zona;
-    private readonly ConcurrentDictionary<(string Estadia, DateOnly Noche), Cotizado> _cotizados = new();
+    private readonly ConcurrentDictionary<DateOnly, Cotizado> _cotizados = new();
 
     /// <param name="zona">La hora del sitio. Sin ella, la de Bogotá (<see cref="ZonaDeBogota"/>).</param>
     public PrecioDesdeDeLasEstadias(
@@ -85,48 +85,56 @@ public sealed class PrecioDesdeDeLasEstadias
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(estadias);
-        var noche = Noche();
-        var ahora = _reloj.GetUtcNow();
         var desde = new Dictionary<string, Precio>(StringComparer.OrdinalIgnoreCase);
-        var faltan = new List<StayDetail>();
-
-        foreach (var estadia in estadias
+        var conHabitaciones = estadias
             .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.StayId) && e.RoomTypeCodes is { Count: > 0 })
-            .DistinctBy(e => Llave(e.StayId)))
-        {
-            if (_cotizados.TryGetValue((Llave(estadia.StayId), noche), out var cotizado) && cotizado.Vence > ahora)
-            {
-                if (cotizado.Precio is { } precio)
-                {
-                    desde[estadia.StayId] = precio;
-                }
-            }
-            else
-            {
-                faltan.Add(estadia);
-            }
-        }
-
-        if (faltan.Count == 0)
+            .DistinctBy(e => Llave(e.StayId))
+            .ToList();
+        if (conHabitaciones.Count == 0
+            || await OfertasDeLaNocheAsync(cancellationToken).ConfigureAwait(false) is not { } ofertas)
         {
             return desde;
         }
 
-        var ofertas = await OfertasAsync(noche, cancellationToken).ConfigureAwait(false);
-        if (ofertas is null)
+        foreach (var estadia in conHabitaciones)
         {
-            return desde;
-        }
-
-        OlvidarNochesPasadas(noche);
-        var vence = _reloj.GetUtcNow() + Vigencia;
-        foreach (var estadia in faltan)
-        {
-            var precio = Minimo(estadia, ofertas);
-            _cotizados[(Llave(estadia.StayId), noche)] = new Cotizado(precio, vence);
-            if (precio is not null)
+            if (Minimo(estadia, ofertas) is { } precio)
             {
                 desde[estadia.StayId] = precio;
+            }
+        }
+
+        return desde;
+    }
+
+    /// <summary>
+    /// El «desde» de cada habitación de <paramref name="codigos"/> que lo tiene, por su código (vuelta 5, D-006-P5 D2): lo
+    /// más barato de SUS tarifas en la misma noche, con la misma ocupación y la misma consulta que las estadías. Una
+    /// habitación donde no caben dos adultos, sin cupo esa noche o con el motor caído no aparece: queda sin precio.
+    /// </summary>
+    /// <remarks>Que la habitación sea de su estadía lo decide quien pregunta (la fuente sólo da las declaradas).</remarks>
+    public async Task<IReadOnlyDictionary<string, Precio>> DeLasHabitacionesAsync(
+        IEnumerable<string> codigos,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(codigos);
+        var desde = new Dictionary<string, Precio>(StringComparer.OrdinalIgnoreCase);
+        var pedidos = codigos
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (pedidos.Count == 0
+            || await OfertasDeLaNocheAsync(cancellationToken).ConfigureAwait(false) is not { } ofertas)
+        {
+            return desde;
+        }
+
+        foreach (var codigo in pedidos)
+        {
+            if (Minimo([codigo], ofertas) is { } precio)
+            {
+                desde[codigo] = precio;
             }
         }
 
@@ -137,9 +145,12 @@ public sealed class PrecioDesdeDeLasEstadias
     /// La oferta más barata de las habitaciones de <paramref name="estadia"/> con cupo, por noche (la consulta es de una).
     /// Con ofertas en dos monedas no hay «desde»: no se comparan montos de monedas distintas.
     /// </summary>
-    internal Precio? Minimo(StayDetail estadia, IReadOnlyList<RoomOffer> ofertas)
+    internal Precio? Minimo(StayDetail estadia, IReadOnlyList<RoomOffer> ofertas) => Minimo(estadia.RoomTypeCodes, ofertas);
+
+    /// <summary>La oferta más barata con cupo de las habitaciones de <paramref name="codigos"/>, con la regla de arriba.</summary>
+    internal Precio? Minimo(IEnumerable<string> codigos, IReadOnlyList<RoomOffer> ofertas)
     {
-        var suyas = new HashSet<string>(estadia.RoomTypeCodes, StringComparer.OrdinalIgnoreCase);
+        var suyas = new HashSet<string>(codigos, StringComparer.OrdinalIgnoreCase);
         var conCupo = ofertas
             .Where(o => o is not null && suyas.Contains(o.RoomTypeCode) && o.RoomsLeft > 0 && o.TotalPrice > 0m)
             .ToList();
@@ -151,6 +162,29 @@ public sealed class PrecioDesdeDeLasEstadias
 
         var minima = conCupo.MinBy(o => o.TotalPrice)!;
         return new Precio(minima.TotalPrice, minima.Currency, _precios.Format(minima.TotalPrice, minima.Currency));
+    }
+
+    /// <summary>
+    /// Las ofertas de la noche de referencia: las guardadas si aún valen, y si no, las que da el motor en UNA consulta. Lo
+    /// que falló no se guarda: null, y la siguiente página vuelve a preguntar.
+    /// </summary>
+    private async Task<IReadOnlyList<RoomOffer>?> OfertasDeLaNocheAsync(CancellationToken cancellationToken)
+    {
+        var noche = Noche();
+        if (_cotizados.TryGetValue(noche, out var cotizado) && cotizado.Vence > _reloj.GetUtcNow())
+        {
+            return cotizado.Ofertas;
+        }
+
+        if (await OfertasAsync(noche, cancellationToken).ConfigureAwait(false) is not { } ofertas)
+        {
+            return null;
+        }
+
+        OlvidarNochesPasadas(noche);
+        var guardadas = ofertas.Where(o => o is not null).ToList();
+        _cotizados[noche] = new Cotizado(guardadas, _reloj.GetUtcNow() + Vigencia);
+        return guardadas;
     }
 
     private async Task<IReadOnlyList<RoomOffer>?> OfertasAsync(DateOnly noche, CancellationToken cancellationToken)
@@ -176,7 +210,7 @@ public sealed class PrecioDesdeDeLasEstadias
 
     private void OlvidarNochesPasadas(DateOnly noche)
     {
-        foreach (var llave in _cotizados.Keys.Where(k => k.Noche < noche).ToList())
+        foreach (var llave in _cotizados.Keys.Where(k => k < noche).ToList())
         {
             _cotizados.TryRemove(llave, out _);
         }
@@ -184,5 +218,5 @@ public sealed class PrecioDesdeDeLasEstadias
 
     private static string Llave(string estadia) => estadia.Trim().ToLowerInvariant();
 
-    private sealed record Cotizado(Precio? Precio, DateTimeOffset Vence);
+    private sealed record Cotizado(IReadOnlyList<RoomOffer> Ofertas, DateTimeOffset Vence);
 }
