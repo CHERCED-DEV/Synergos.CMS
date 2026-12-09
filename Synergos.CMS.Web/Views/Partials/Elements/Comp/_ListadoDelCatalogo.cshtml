@@ -13,6 +13,7 @@
     var hasCta = !string.IsNullOrWhiteSpace(ctaLabel) && !string.IsNullOrWhiteSpace(ctaUrl);
     var itemParam = Model.ItemParam;
     var classes = Model.Clases;
+    var formaDeImagen = Model.FormaDeImagen;
 }
 <section class="@classes">
     @if (!string.IsNullOrWhiteSpace(title))
@@ -29,8 +30,8 @@
             <li class="syn-card syn-card--outlined syn-catalog-list__item">
                 @if (!string.IsNullOrWhiteSpace(tarjeta.Imagen))
                 {
-                    @* Con página propia (una estadía) la foto es la portada de la tarjeta; sin ella, el avatar de siempre. *@
-                    <img class="@(string.IsNullOrWhiteSpace(tarjeta.Url) ? "syn-catalog-list__image" : "syn-catalog-list__cover")" src="@Synergos.CMS.Web.Services.ImagenServida.Url(tarjeta.Imagen, 640)" alt="" loading="lazy" />
+                    @* La forma que pide el bloque; sin ella, portada con página propia (una estadía) y avatar sin ella (D-006-P5). *@
+                    <img class="@ListadoDelCatalogoEnLaPagina.ClaseDeLaImagen(formaDeImagen, tarjeta.Url)" src="@Synergos.CMS.Web.Services.ImagenServida.Url(tarjeta.Imagen, 640)" alt="" loading="lazy" />
                 }
                 @* La página del elemento, si la tiene (una estadía, 006 vuelta 3): el nombre lleva a ella. *@
                 else if (!string.IsNullOrEmpty(tarjeta.Iniciales))
