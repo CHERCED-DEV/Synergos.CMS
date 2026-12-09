@@ -30,6 +30,7 @@ public sealed class SitemapDePaginasTests
     [InlineData("stayListing", null, true)]
     [InlineData("coursePage", 0, true)]
     [InlineData("coursePage", 1052, true)]
+    [InlineData("stayRoom", null, true)]
     [InlineData("eventPage", null, false)]
     [InlineData("siteConfigFolder", null, false)]
     [InlineData("pageBase", 1052, true)]
@@ -39,6 +40,7 @@ public sealed class SitemapDePaginasTests
     [Theory] // El menú NO cambia: una estadía o un curso no se cuelan en la cabecera ni en el pie.
     [InlineData("stayListing")]
     [InlineData("coursePage")]
+    [InlineData("stayRoom")]
     public void El_menu_sigue_con_la_plantilla(string tipo)
         => Assert.False(NavegacionDelSitio.EsPagina(Nodo(tipo, null)));
 
@@ -72,7 +74,7 @@ public sealed class SitemapDePaginasTests
             PaginasDeUnControlador.Tipos.Single(d => string.Equals(d.Key, x.Tipo, StringComparison.OrdinalIgnoreCase)).Value));
 
         // Y cada declarado: un tipo que existe sin plantilla, su controlador por la convención de Umbraco, y su vista.
-        Assert.Equal(["coursePage", "stayListing"], PaginasDeUnControlador.Tipos.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["coursePage", "stayListing", "stayRoom"], PaginasDeUnControlador.Tipos.Keys.Order(StringComparer.Ordinal));
         Assert.All(PaginasDeUnControlador.Tipos, d =>
         {
             Assert.Equal(string.Empty, plantillas[d.Key]);
