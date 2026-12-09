@@ -23,24 +23,49 @@ public static class ImagenParaCompartir
     private const string ImagenDelBloque = "mediaReference";
 
     /// <summary>
+    /// Los tipos de página que, sin imagen propia, se comparten con la de su padre antes que con la del sitio
+    /// (D-006-P5c): una habitación sin foto, con la de su estadía. Es la imagen del hotel en la tarjeta de compartir; no
+    /// se pinta como la habitación.
+    /// </summary>
+    public static readonly IReadOnlyList<string> TiposQueSeCompartenConLaDeSuPadre = ["stayRoom"];
+
+    /// <summary>
     /// La URL absoluta de la imagen para compartir: la de la página; si no tiene, la del primer hijo que tenga una (una
-    /// categoría muestra un producto); luego la de su sitio, o la primera imagen propia de ese sitio (las vistas de una
-    /// app, como el carrito); en la raíz de la plataforma, la de su primer sitio. Null si nada de eso tiene imagen.
+    /// categoría muestra un producto); si es una habitación, la de su estadía; luego la de su sitio, o la primera imagen
+    /// propia de ese sitio (las vistas de una app, como el carrito); en la raíz de la plataforma, la de su primer sitio.
+    /// Null si nada de eso tiene imagen.
     /// </summary>
     public static string? DeLaPagina(IPublishedContent? pagina)
+        => DeLaPagina(pagina, DeSiMisma, DeSuPropiedad, DentroDelSitio);
+
+    /// <summary>
+    /// El orden de la ausencia, con la imagen de cada nodo como función: el recorrido se prueba con nodos falsos, sin el
+    /// lector de medios de Umbraco.
+    /// </summary>
+    internal static string? DeLaPagina(
+        IPublishedContent? pagina,
+        Func<IPublishedContent, string?> deSiMisma,
+        Func<IPublishedContent, string?> deSuPropiedad,
+        Func<IPublishedContent, string?> dentroDelSitio)
     {
         if (pagina is null) { return null; }
-        if (DeSiMisma(pagina) is { } propia) { return propia; }
-        if (pagina.Children?.Select(DeSuPropiedad).FirstOrDefault(u => u is not null) is { } delHijo) { return delHijo; }
+        if (deSiMisma(pagina) is { } propia) { return propia; }
+        if (pagina.Children?.Select(deSuPropiedad).FirstOrDefault(u => u is not null) is { } delHijo) { return delHijo; }
+        // El último escalón de lo que es de la página (D-006-P5c, con D-016-S1): la habitación, la de su estadía.
+        if (TiposQueSeCompartenConLaDeSuPadre.Contains(pagina.ContentType.Alias) && pagina.Parent is { } padre
+            && deSiMisma(padre) is { } delPadre)
+        {
+            return delPadre;
+        }
 
         if (pagina.AncestorOrSelf(SitioAlias) is { } sitio)
         {
-            return (sitio.Id != pagina.Id ? DeSiMisma(sitio) : null) ?? DentroDelSitio(sitio);
+            return (sitio.Id != pagina.Id ? deSiMisma(sitio) : null) ?? dentroDelSitio(sitio);
         }
         // La raíz de la plataforma (el lanzador): la del primero de sus sitios que tenga una.
         return pagina.Children?
             .Where(c => c.ContentType.Alias == SitioAlias)
-            .Select(s => DeSiMisma(s) ?? DentroDelSitio(s))
+            .Select(s => deSiMisma(s) ?? dentroDelSitio(s))
             .FirstOrDefault(u => u is not null);
     }
 

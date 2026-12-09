@@ -13,6 +13,7 @@ using Synergos.CMS.Web.Services;
 using Synergos.CMS.Web.Services.Catalog;
 using Synergos.CMS.Web.Services.Lecturas;
 using Umbraco.Cms.Core.Dictionary;
+using Umbraco.Cms.Core.Models.PublishedContent;
 
 namespace Synergos.CMS.Tests.Services;
 
@@ -354,6 +355,44 @@ public sealed class HabitacionesDeLasEstadiasTests
             a => a switch { "seoDescription" => "La suya", "stayDescription" => "El resumen", _ => null }, null, portada));
         Assert.Contains("stayGallery", ImagenParaCompartir.PropiedadesPropias);
         Assert.Contains("roomGallery", ImagenParaCompartir.PropiedadesPropias);
+    }
+
+    [Fact]
+    public void La_habitacion_sin_foto_se_comparte_con_la_de_su_estadia_y_sin_ninguna_con_la_del_sitio()
+    {
+        var sitio = Nodo(1, "siteRoot", null);
+        var conFoto = Nodo(2, "stayListing", sitio);
+        var sinFoto = Nodo(3, "stayListing", sitio);
+        var suite = Nodo(4, "stayRoom", conFoto);
+        var gts = Nodo(5, "stayRoom", sinFoto);
+        var conLaSuya = Nodo(6, "stayRoom", conFoto);
+        var otraPagina = Nodo(7, "pageBase", conFoto);
+        var fotos = new Dictionary<IPublishedContent, string>
+        {
+            [sitio] = "https://hotel.test/media/getsemani.jpg",
+            [conFoto] = "https://hotel.test/media/torre-bocagrande.jpg",
+            [conLaSuya] = "https://hotel.test/media/hotel-deluxe.jpg",
+        };
+        string? Imagen(IPublishedContent n) => fotos.GetValueOrDefault(n);
+        string? Compartida(IPublishedContent pagina) => ImagenParaCompartir.DeLaPagina(pagina, Imagen, Imagen, _ => null);
+
+        Assert.Equal("https://hotel.test/media/torre-bocagrande.jpg", Compartida(suite));
+        Assert.Equal("https://hotel.test/media/getsemani.jpg", Compartida(gts));
+        Assert.Equal("https://hotel.test/media/hotel-deluxe.jpg", Compartida(conLaSuya));
+        // Sólo la habitación se comparte con la de su padre: otra página sin foto, bajo una que sí tiene, va al sitio.
+        Assert.Equal("https://hotel.test/media/getsemani.jpg", Compartida(otraPagina));
+    }
+
+    private static IPublishedContent Nodo(int id, string tipo, IPublishedContent? padre)
+    {
+        var tipoDeContenido = Substitute.For<IPublishedContentType>();
+        tipoDeContenido.Alias.Returns(tipo);
+        var nodo = Substitute.For<IPublishedContent>();
+        nodo.Id.Returns(id);
+        nodo.ContentType.Returns(tipoDeContenido);
+        nodo.Parent.Returns(padre);
+        nodo.Children.Returns([]);
+        return nodo;
     }
 
     private static T EnLaCultura<T>(string nombre, Func<T> accion)
