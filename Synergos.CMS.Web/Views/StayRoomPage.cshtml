@@ -25,13 +25,13 @@
         : null;
     var origen = Context.Request.Scheme + "://" + Context.Request.Host;
 }
-<article class="syn-page syn-page-standard syn-stay-page syn-stay-room-page syn-space--top-2xl syn-space--bottom-2xl syn-space--inline-lg">
+<article class="syn-page syn-page-standard syn-stay-page syn-space--top-2xl syn-space--bottom-2xl syn-space--inline-lg">
     <header class="syn-page__header">
         @if (!string.IsNullOrWhiteSpace(habitacion.StayName))
         {
             @if (!string.IsNullOrWhiteSpace(habitacion.StayUrl))
             {
-                <a class="syn-page__eyebrow syn-stay-room-page__estadia" href="@habitacion.StayUrl">@habitacion.StayName</a>
+                <a class="syn-page__eyebrow" href="@habitacion.StayUrl">@habitacion.StayName</a>
             }
             else
             {
