@@ -75,7 +75,12 @@ public sealed class LeccionesConSuCursoTests
 
         var social = File.ReadAllText(Path.Combine(dir!.FullName, "Synergos.CMS.Web", "Composers", "SeamComposer.Social.cs"));
 
-        Assert.Contains("services.AddSingleton<IContentStream>(sp => new LeccionesConSuCurso(", social, StringComparison.Ordinal);
+        // Por encima va «Para ti» equilibrado (D-016-F1), que lee lo que este decorador ya dejó: sin las huérfanas. Y por
+        // fuera de los dos, los nombres de los instructores, para nombrar sólo las de la página.
+        Assert.Contains(
+            "services.AddSingleton<IContentStream>(sp => new AutoresDeLasLecciones(\n            new FeedEquilibrado(\n                new LeccionesConSuCurso(",
+            social.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
     }
 
     private static async Task<List<string>> ReferenciadasAsync(ICourseCatalogProvider catalogo)
