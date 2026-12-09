@@ -302,6 +302,55 @@ public sealed class BookingControllerTests
     public async Task Search_sin_stay_no_ofrece_una_habitacion_que_ninguna_estadia_declara()
         => Assert.Equal(new[] { "STD", "DLX", "STE", "FAM" }, await CodigosDe(null, new EstadiasAntesDelLote()));
 
+    private async Task<BookingController.SearchResponse> ConHabitacion(string? estadia, string? habitacion)
+        => Body<BookingController.SearchResponse>(await ConElCatalogo().Search(
+            new BookingController.SearchRequest(CheckIn, CheckOut, UnaHabitacion(), estadia, habitacion), default));
+
+    [Fact] // filter: «Reservar esta habitación» busca sólo esa habitación de su estadía, y la respuesta dice cuál (D-006-P5 D3)
+    public async Task Search_con_room_de_su_estadia_ofrece_solo_esa_habitacion()
+    {
+        foreach (var (estadia, pedida, esperada) in new[]
+        {
+            ("ctg-bocagrande", "STE", "STE"),
+            ("ctg-bocagrande", " ste ", "STE"),
+            ((string?)null, "GTS", "GTS"),
+        })
+        {
+            var body = await ConHabitacion(estadia, pedida);
+            Assert.Equal(new[] { esperada }, body.Offers.Select(o => o.RoomTypeCode).Distinct());
+            Assert.Equal(esperada, body.Room);
+        }
+    }
+
+    [Fact] // empty: una habitación que no vale se IGNORA —se ofrecen todas, nunca un error— y la respuesta no la nombra
+    public async Task Search_con_un_room_que_no_vale_lo_ignora_y_ofrece_todas()
+    {
+        foreach (var (estadia, pedida, esperadas) in new[]
+        {
+            ("ctg-getsemani", "STE", new[] { "GTS" }),
+            ("ctg-bocagrande", "XYZ", new[] { "STD", "DLX", "STE", "FAM" }),
+            ((string?)null, "XYZ", new[] { "STD", "DLX", "STE", "FAM", "GTS", "CPR", "ZNT" }),
+            (null, "ctg-bocagrande", new[] { "STD", "DLX", "STE", "FAM", "GTS", "CPR", "ZNT" }),
+            (null, "  ", new[] { "STD", "DLX", "STE", "FAM", "GTS", "CPR", "ZNT" }),
+        })
+        {
+            var body = await ConHabitacion(estadia, pedida);
+            Assert.Equal(esperadas, body.Offers.Select(o => o.RoomTypeCode).Distinct());
+            Assert.Null(body.Room);
+        }
+    }
+
+    [Fact] // el JSON de siempre: «room» sólo viaja cuando la búsqueda la aplicó
+    public void Search_sin_room_aplicada_no_cambia_el_json()
+    {
+        var opciones = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var sin = System.Text.Json.JsonSerializer.Serialize(new BookingController.SearchResponse(CheckIn, CheckOut, []), opciones);
+        var con = System.Text.Json.JsonSerializer.Serialize(new BookingController.SearchResponse(CheckIn, CheckOut, [], "STE"), opciones);
+
+        Assert.DoesNotContain("\"room\"", sin, StringComparison.Ordinal);
+        Assert.Contains("\"room\":\"STE\"", con, StringComparison.Ordinal);
+    }
+
     [Fact] // empty: un slug que no es una estadía —ni un código de habitación— es 404, no «todas»
     public async Task Search_con_un_stay_que_no_existe_es_404()
     {

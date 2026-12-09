@@ -61,13 +61,25 @@ public static class FichaDeLaEstadiaEnLaPagina
     /// El «desde» de la estadía <paramref name="id"/> con su rótulo, leído de la lectura de Viajes: el mismo que pinta su
     /// tarjeta (006, vuelta 4, D-006-P4). Sin lectura, sin «desde» o con la lectura caída, null: la ficha sale sin precio.
     /// </summary>
-    public static async Task<string?> DesdeAsync(
+    public static Task<string?> DesdeAsync(
         IEnumerable<ILecturaDelCatalogo>? lecturas,
         string? id,
         ILogger? log = null,
         CancellationToken cancellationToken = default)
+        => DesdeDelVerticalAsync(lecturas, CatalogoDeEstadias.Vertical, id, log, cancellationToken);
+
+    /// <summary>
+    /// El «desde» con su rótulo del elemento <paramref name="id"/> de la lectura <paramref name="vertical"/>: el de una
+    /// estadía, o el de una habitación (<c>habitaciones</c>, vuelta 5), el mismo que pinta su tarjeta. Sin él, null.
+    /// </summary>
+    public static async Task<string?> DesdeDelVerticalAsync(
+        IEnumerable<ILecturaDelCatalogo>? lecturas,
+        string vertical,
+        string? id,
+        ILogger? log = null,
+        CancellationToken cancellationToken = default)
     {
-        if (lecturas?.DelVertical(CatalogoDeEstadias.Vertical) is not { } lectura || string.IsNullOrWhiteSpace(id))
+        if (lecturas?.DelVertical(vertical) is not { } lectura || string.IsNullOrWhiteSpace(id))
         {
             return null;
         }
@@ -80,7 +92,7 @@ public static class FichaDeLaEstadiaEnLaPagina
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            log?.LogWarning(ex, "El «desde» de la estadía {Estadia} no se pudo leer; la ficha sale sin precio.", id);
+            log?.LogWarning(ex, "El «desde» de {Id} en {Vertical} no se pudo leer; la ficha sale sin precio.", id, vertical);
             return null;
         }
     }
